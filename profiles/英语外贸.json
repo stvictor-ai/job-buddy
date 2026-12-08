@@ -1,0 +1,76 @@
+{
+  "_说明": "英语/外贸方向的起步配置。带 [待确认] 的是猜的，第一次用时助手会问清楚再改。改完刷新投递台页面就生效。",
+  "name": "",
+  "title": "投递台",
+  "platform": "Boss 直聘",
+  "port": 8799,
+  "dailyTarget": 20,
+  "_dailyTarget": "[待确认] 每天打几个招呼",
+  "workdaysOnly": true,
+  "cities": ["杭州", "上海", "远程"],
+  "_cities": "[待确认] 想在哪些城市找；远程岗一般不限城市",
+
+  "salary": {
+    "_说明": "单位 K/月。[待确认] 按用户的期望改：floorK 是最低能接受的薪资上限",
+    "floorK": 7,
+    "stockMinHiK": 8,
+    "main": {"loMin": 7, "loMax": 13, "hiMin": 10},
+    "stretchLoMin": 15,
+    "loBands": [6, 8, 10, 12, 15],
+    "hiBands": [10, 15, 20, 30]
+  },
+
+  "categories": [
+    {"name": "外贸跟单/单证", "pattern": "跟单|单证|报关|关务|船务|货代|物流专员|进出口"},
+    {"name": "外贸业务", "pattern": "外贸|国际贸易|海外销售|海外业务|国际销售|国际业务|出口|Sales|BD"},
+    {"name": "跨境电商", "pattern": "跨境|亚马逊|Amazon|速卖通|AliExpress|Shopee|TikTok|Temu|Lazada|eBay|Shopify|独立站|阿里国际站"},
+    {"name": "海外市场/运营", "pattern": "海外市场|海外运营|海外推广|海外社媒|海外品牌|出海|Marketing|社媒运营|内容运营.*(海外|英文)"},
+    {"name": "翻译/本地化", "pattern": "翻译|口译|笔译|本地化|Locali[sz]ation|Translator|Interpreter"},
+    {"name": "英语教育", "pattern": "英语老师|英语教师|英语讲师|英语助教|外教助理|雅思|托福|少儿英语|英语顾问|课程顾问|学习规划"},
+    {"name": "英语客服/客户", "pattern": "英语客服|海外客服|外语客服|客户经理|客户成功|Customer|Account"},
+    {"name": "外企助理/行政", "pattern": "助理|秘书|行政|Assistant|Coordinator|Office"}
+  ],
+  "rankSkipCategories": ["其他"],
+
+  "noisePattern": "实习|校招|应届|主播|带货|直播运营|司机|普工|操作工|焊工|保安|保洁|厨师|电话销售|地推|算法|开发工程师|后端|前端|java|python|测试工程师|运维|会计|出纳",
+
+  "skip": [
+    {"pattern": "无责底薪|纯提成|提成为主|底薪\\s*\\d{3,4}\\s*\\+", "in": "title+jd", "reason": "以提成为主"},
+    {"pattern": "日语|韩语|德语|法语|西班牙语|西语|俄语|阿拉伯语|葡萄牙语|葡语|意大利语|泰语|越南语|小语种", "in": "title", "reason": "要求英语以外的语种"},
+    {"pattern": "硕士及以上|硕士以上|985|211", "in": "jd", "reason": "学历门槛高 [待确认]"}
+  ],
+  "warn": [
+    {"pattern": "出差|驻外|外派|常驻海外|海外驻点", "in": "jd", "reason": "要出差/外派"},
+    {"pattern": "专八|TEM-?8", "in": "jd", "reason": "要求专八"},
+    {"pattern": "夜班|倒班|时差|美国时间|欧美时间", "in": "jd", "reason": "可能有夜班/时差班"},
+    {"pattern": "单休|大小周", "in": "jd", "reason": "单休/大小周"},
+    {"pattern": "外包|派遣|驻场", "in": "title+jd+company", "reason": "外包/派遣"},
+    {"pattern": "[5-9]\\s*年以上", "in": "jd", "reason": "JD 要 5 年以上经验"}
+  ],
+
+  "seniorPattern": "高级|资深|专家|负责人|总监|首席|主管|Leader|Head|Director",
+  "focus": {"label": "英语字样", "pattern": "英语|英文|English|外语|双语"},
+
+  "greetings": [
+    {"key": "trade", "title": "外贸/海外销售", "rule": "岗位名含 外贸、国际贸易、海外销售、跟单、单证", "match": "外贸|国际贸易|海外销售|海外业务|国际销售|跟单|单证|进出口",
+     "versions": [{"id": "外贸A", "head": "## 外贸模板", "label": "A 版", "note": ""}]},
+    {"key": "ecom", "title": "跨境电商/海外运营", "rule": "岗位名含 跨境、亚马逊、TikTok、独立站、海外运营、海外市场", "match": "跨境|亚马逊|Amazon|速卖通|Shopee|TikTok|Temu|独立站|海外运营|海外市场|海外推广|出海|社媒",
+     "versions": [{"id": "电商A", "head": "## 跨境电商模板", "label": "A 版", "note": ""}]},
+    {"key": "lang", "title": "翻译/英语教育", "rule": "岗位名含 翻译、口译、英语老师、雅思、课程顾问", "match": "翻译|口译|笔译|本地化|英语老师|英语教师|英语讲师|雅思|托福|课程顾问|助教",
+     "versions": [{"id": "语言A", "head": "## 翻译教育模板", "label": "A 版", "note": ""}]},
+    {"key": "general", "title": "通用（其他岗位）", "rule": "上面三组都不中的", "match": "",
+     "versions": [{"id": "通用A", "head": "## 通用模板", "label": "A 版", "note": ""}]}
+  ],
+
+  "greetingCheck": {
+    "_说明": "banned 里加用户不想在招呼语里出现的词，比如现公司名",
+    "banned": {"现公司": []},
+    "minLen": 30,
+    "maxLen": 140,
+    "maxNumbers": 1,
+    "okEnding": "方便聊聊吗"
+  },
+
+  "resume": {"glob": "*.html", "labels": {}},
+  "assistant": "助手"
+}

@@ -1,0 +1,1682 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>投递台</title>
+<style>
+/* 布局：顶部汇总 + 标签页；表格行点开看 JD 和招呼语 */
+:root {
+  --bg: #f6f7f5; --panel: #ffffff; --fg: #1d2420; --muted: #66706a; --line: #e1e5e0;
+  --accent: #1f7a5a; --accent-soft: #e3f1ea; --warn: #b26b00; --warn-soft: #fbf0dc; --bad: #b3372b; --bad-soft: #f8e3e0;
+  --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #131715; --panel: #1b201d; --fg: #e4e9e5; --muted: #95a199; --line: #2c3430;
+  --accent: #5cc39a; --accent-soft: #1e3a2e; --warn: #e3a64a; --warn-soft: #3a2e1a; --bad: #ef7d70; --bad-soft: #3d2320; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #131715; --panel: #1b201d; --fg: #e4e9e5; --muted: #95a199; --line: #2c3430;
+  --accent: #5cc39a; --accent-soft: #1e3a2e; --warn: #e3a64a; --warn-soft: #3a2e1a; --bad: #ef7d70; --bad-soft: #3d2320; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.6 var(--font); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 24px 60px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 24px; letter-spacing: .02em; }
+.sub { color: var(--muted); font-size: 12px; }
+.lede { margin: 4px 0 0; color: var(--muted); }
+.lede b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.tile .l { font-size: 12px; color: var(--muted); }
+.tile .n { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile .s { font-size: 12px; color: var(--muted); }
+nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+nav button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; font: inherit; color: var(--muted); cursor: pointer; }
+nav button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+nav button:focus-visible, .row:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+nav .cnt { font-size: 11px; color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+select, input[type="search"] { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); }
+.scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; white-space: nowrap; position: sticky; top: 0; background: var(--panel); }
+td.nw { white-space: nowrap; font-variant-numeric: tabular-nums; }
+tr.row { cursor: pointer; }
+tr.row:hover td { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+tr.detail td { background: var(--bg); padding: 14px 16px 18px; }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.detail-grid h4 { margin: 0 0 6px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.detail-grid p, .detail-grid .jd { margin: 0; white-space: pre-wrap; line-height: 1.7; }
+.jd { max-height: 320px; overflow-y: auto; padding-right: 6px; }
+.msgs { display: flex; flex-direction: column; gap: 6px; }
+.msg { padding: 6px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); max-width: 100%; }
+.msg.me { border-color: var(--accent); }
+.msg .who { font-size: 11px; color: var(--muted); }
+.chip { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 20px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; margin: 1px 4px 1px 0; }
+.chip.ok { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.chip.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.bars { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.bar { display: grid; grid-template-columns: 80px 1fr 64px; gap: 10px; align-items: center; font-size: 13px; }
+.bar .track { height: 14px; background: var(--line); border-radius: 3px; overflow: hidden; display: flex; }
+.bar .seg { height: 100%; }
+.bar .v { color: var(--muted); font-variant-numeric: tabular-nums; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+.legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.empty { padding: 28px; text-align: center; color: var(--muted); }
+a { color: var(--accent); }
+.err { background: var(--bad-soft); color: var(--bad); padding: 10px 14px; border-radius: 8px; }
+/* 待确认：每个岗位一张卡片，选写法、可改、发或跳过 */
+.rv-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rv-list { display: flex; flex-direction: column; gap: 14px; }
+.rv { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; }
+@media (max-width: 760px) { .rv { grid-template-columns: 1fr; } }
+.rv.done { opacity: .72; }
+.rv h3 { margin: 0 0 4px; font-size: 15px; }
+.rv .meta { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.rv ul { margin: 4px 0 8px; padding-left: 18px; }
+.rv h4 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.opt { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px; cursor: pointer; }
+.opt:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 50%, transparent); }
+.opt input { margin-top: 4px; accent-color: var(--accent); }
+.opt .tag { font-size: 11px; color: var(--muted); display: block; }
+.rv textarea, .rv input[type="text"] { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.rv textarea { min-height: 96px; resize: vertical; line-height: 1.7; }
+.rv .chk { font-size: 12px; margin: 4px 0 8px; }
+.rv .chk.okc { color: var(--accent); } .rv .chk.badc { color: var(--warn); }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.btn { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 600; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:focus-visible, .rv textarea:focus-visible, .rv input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(500px, 1fr)); gap: 16px; }
+@media (max-width: 600px) { .st-grid { grid-template-columns: 1fr; } }
+.st-card td:first-child { white-space: nowrap; }
+.st-card th { position: static; }
+.st-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.st-card h3 { margin: 0 0 8px; font-size: 14px; }
+.st-card table { font-size: 12.5px; }
+.st-card th, .st-card td { padding: 6px 8px; }
+.st-card td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-card th.num { text-align: right; }
+.rate { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.rate .mini { width: 40px; height: 8px; background: var(--line); border-radius: 2px; overflow: hidden; flex: none; }
+.rate .mini i { display: block; height: 100%; background: var(--accent); }
+.rate.thin { color: var(--muted); }
+.rate.thin .mini i { background: var(--muted); }
+.notes { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+.notes ul { margin: 6px 0 0; padding-left: 18px; }
+.ivl-form { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-top: 10px; }
+.ivl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; }
+.ivl-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); }
+.ivl-form input, .ivl-form select, .ivl-form textarea { font: inherit; font-size: 13.5px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.ivl-form textarea { min-height: 56px; resize: vertical; line-height: 1.6; }
+.ivl-wide { margin-top: 10px; }
+.ivl-rev { white-space: pre-wrap; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+.sg-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-bottom: 10px; }
+.sg-card h4 { margin: 0 0 4px; font-size: 14.5px; }
+.sg-meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.sg-detail { white-space: pre-wrap; line-height: 1.7; font-size: 13.5px; }
+.sg-card textarea { display: block; width: 100%; min-height: 44px; margin-top: 8px; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); resize: vertical; }
+.sg-card .oc { margin-top: 8px; }
+/* ---- 简历页（12-08 改版）---- */
+.rs-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; }
+.rs-head h3 { margin: 0; font-size: 15px; }
+.rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-bottom: 26px; }
+.rs-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--fg); text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.rs-card:hover { border-color: var(--accent); box-shadow: 0 4px 16px rgba(0, 0, 0, .08); transform: translateY(-1px); }
+.rs-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rs-card .rs-top { display: flex; align-items: center; gap: 8px; }
+.rs-card .rs-t { font-weight: 650; font-size: 14.5px; line-height: 1.35; }
+.rs-card .rs-badge { margin-left: auto; flex: none; font-size: 11.5px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.rs-card .rs-badge.new { background: var(--warn-soft); color: var(--warn); }
+.rs-card .rs-meta { font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+.rs-card .rs-warn { color: var(--warn); font-weight: 600; }
+.rs-card .rs-go { margin-top: 4px; font-size: 13px; color: var(--accent); font-weight: 600; }
+.dc-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; }
+.dc-side { position: sticky; top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 10px 8px; max-height: calc(100vh - 40px); overflow: auto; }
+.dc-side-h { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .5px; padding: 2px 10px 8px; }
+.dc-list { display: flex; flex-direction: column; gap: 2px; }
+.dc-list .btn { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 8px 10px; font-size: 13.5px; line-height: 1.4; color: var(--fg); white-space: normal; box-shadow: none; }
+.dc-list .btn:hover { background: var(--accent-soft); }
+.dc-list .btn.primary { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.dc-main { min-width: 0; }
+.dc-main .md, .dc-main .ed-live, .dc-main .ed-raw { max-width: 900px; }
+.dc-info { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); line-height: 1.6; max-width: 900px; }
+#dc-body .ed-bar { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 8px 0; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+@media (max-width: 860px) { .dc-layout { grid-template-columns: 1fr; } .dc-side { position: static; max-height: none; } .dc-list { flex-direction: row; flex-wrap: wrap; } .dc-list .btn { width: auto; } }
+.oc { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.oc .btn { padding: 3px 10px; font-size: 12.5px; }
+.oc .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.oc input { width: 84px; font: inherit; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); }
+details.jdfull { margin-top: 8px; }
+details.jdfull summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+details.jdfull .jd { margin-top: 6px; max-height: 360px; white-space: pre-wrap; font-size: 13px; line-height: 1.7; }
+footer.phone { color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 12px; word-break: break-all; }
+.final { white-space: pre-wrap; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 4px; }
+.md { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 20px 16px; max-width: 860px; line-height: 1.75; }
+.md h2 { font-size: 17px; margin: 18px 0 6px; } .md h3 { font-size: 15px; margin: 16px 0 4px; } .md h4 { font-size: 14px; margin: 12px 0 4px; }
+.md p { margin: 6px 0; } .md ul, .md ol { margin: 4px 0; padding-left: 20px; } .md hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.md .scroll { margin: 8px 0; } .md .hl { border-left: 3px solid var(--accent); padding-left: 14px; margin-left: -17px; }
+.md mark { background: var(--accent-soft); color: inherit; padding: 0 3px; border-radius: 3px; }
+.qa { margin: 12px 0; } .qa label { display: block; font-weight: 600; margin-bottom: 4px; } .qa .saved { font-size: 12px; color: var(--muted); margin-left: 8px; }
+#dc-qs { max-width: 860px; }
+.qa textarea { display: block; width: 100%; min-height: 56px; resize: vertical; line-height: 1.7; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.qa textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 在线改文档（docs.json 里 editable 的文档） */
+.ed-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
+.ed-bar .st { font-size: 13px; color: var(--muted); } .ed-bar .st.warn { color: var(--warn); font-weight: 600; }
+.ed-stats { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.ed-stats b { color: var(--fg); font-weight: 600; }
+.ed-live { max-width: 860px; min-height: 60vh; cursor: text; caret-color: var(--accent); }
+.ed-live:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gr-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .gr-cards { grid-template-columns: 1fr; } }
+.gr-card h2 { margin-bottom: 4px; }
+.gr-card .rule { font-size: 13px; color: var(--mut, #888); margin: 0 0 12px; line-height: 1.6; }
+.gr-ver { margin-top: 14px; }
+.gr-ver .lab { display: flex; gap: 8px; align-items: baseline; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.gr-ver .lab small { font-weight: 400; color: var(--mut, #888); }
+.gr-ta { display: block; width: 100%; box-sizing: border-box; min-height: 120px; field-sizing: content; resize: vertical; font: inherit; font-size: 15px; line-height: 1.8; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+.gr-ta:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gr-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--mut, #888); margin-top: 6px; }
+.gr-meta .warn { color: var(--orange, #d9480f); font-weight: 600; }
+.gr-log h2 { display: flex; align-items: center; gap: 8px; }
+#gr-log-ta { min-height: 260px; }
+.ed-raw { display: block; width: 100%; max-width: 860px; min-height: 70vh; resize: vertical; font: inherit; font-size: 15px; line-height: 1.85; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); box-sizing: border-box; }
+.ed-raw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ed-tip { margin: 0 0 8px; }
+.ed-conflict { border: 1px solid var(--warn); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
+
+/* ===== 2026-11-28 改版：侧边导航 + 总览/每日/每周/机会 四个分析页 ===== */
+:root {
+  --bg: #f3f5f8; --panel: #ffffff; --panel2: #f7f9fb; --fg: #121820; --muted: #5d6877; --line: #e1e6ed;
+  --accent: #2a78d6; --accent-soft: #e4eefb; --aqua: #1baf7a; --warn: #a86400; --warn-soft: #fbf0dc; --bad: #c93b3a; --bad-soft: #fbe6e5;
+  --s0: #e3e8ef; --s1: #b9d4f3; --s2: #5b9be3; --s3: #1a56a8; --rej: #e34948; --orange: #eb6834;
+  --glow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px -12px rgba(16, 24, 40, .12);
+  --hero: linear-gradient(135deg, #ffffff 0%, #eef4fd 100%);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c0f14; --panel: #141920; --panel2: #1a2029; --fg: #e8edf3; --muted: #8e9aab; --line: #252e3b;
+  --accent: #3987e5; --accent-soft: #16263b; --aqua: #199e70; --warn: #d9a23f; --warn-soft: #33290f; --bad: #e66767; --bad-soft: #3a1c1c;
+  --s0: #222b37; --s1: #24456e; --s2: #3987e5; --s3: #a4ccff; --rej: #e66767; --orange: #d95926;
+  --glow: 0 0 0 1px rgba(255, 255, 255, .02), 0 12px 32px -16px rgba(0, 0, 0, .7);
+  --hero: linear-gradient(135deg, #17202c 0%, #121a26 60%, #10202a 100%); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0c0f14; --panel: #141920; --panel2: #1a2029; --fg: #e8edf3; --muted: #8e9aab; --line: #252e3b;
+  --accent: #3987e5; --accent-soft: #16263b; --aqua: #199e70; --warn: #d9a23f; --warn-soft: #33290f; --bad: #e66767; --bad-soft: #3a1c1c;
+  --s0: #222b37; --s1: #24456e; --s2: #3987e5; --s3: #a4ccff; --rej: #e66767; --orange: #d95926;
+  --glow: 0 0 0 1px rgba(255, 255, 255, .02), 0 12px 32px -16px rgba(0, 0, 0, .7);
+  --hero: linear-gradient(135deg, #17202c 0%, #121a26 60%, #10202a 100%); color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+html { scroll-behavior: smooth; }
+body { font-size: 14px; -webkit-font-smoothing: antialiased; }
+.shell { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); padding: 18px 12px; display: flex; flex-direction: column; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+.brand .logo { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, var(--accent), var(--aqua)); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px; }
+.brand b { font-size: 16px; letter-spacing: .04em; }
+.brand small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+nav { display: flex; flex-direction: column; gap: 2px; border: 0; flex-wrap: nowrap; }
+nav .grp { font-size: 11px; color: var(--muted); padding: 12px 10px 4px; letter-spacing: .08em; }
+nav button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 8px; padding: 8px 10px; color: var(--muted); background: none; transition: background .15s, color .15s; }
+nav button svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+nav button:hover { background: var(--panel2); color: var(--fg); }
+nav button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); border-bottom-color: transparent; font-weight: 600; }
+nav button .lb { flex: 1; white-space: nowrap; }
+nav .cnt { margin-left: 0; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--panel2); color: var(--muted); }
+nav .cnt:empty { display: none; }
+nav button[data-tab="review"] .cnt:not(:empty), nav button[data-tab="inbox"] .cnt:not(:empty) { background: var(--orange); color: #fff; }
+.side .foot { margin-top: auto; font-size: 11px; color: var(--muted); padding: 0 8px; line-height: 1.7; }
+kbd { font: 11px var(--mono); padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); color: var(--muted); }
+.wrap { max-width: 1280px; width: 100%; margin: 0; padding: 0 28px 72px; gap: 18px; }
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 14px 0 12px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid transparent; flex-wrap: wrap; }
+.top h1 { font-size: 20px; flex: none; }
+.top .sub { flex: 1; min-width: 120px; }
+.kbtn { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 13px; color: var(--muted); padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+.kbtn:hover { color: var(--fg); border-color: var(--accent); }
+.kbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[data-panel]:not([hidden]) { animation: fadeUp .28s ease both; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes growX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--glow); min-width: 0; }
+.card > h2 { display: flex; align-items: baseline; gap: 8px; font-size: 14px; margin: 0 0 12px; }
+.card > h2 small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.card > h2 .more { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--accent); cursor: pointer; background: none; border: 0; font-family: inherit; padding: 0; }
+.grid { display: grid; gap: 16px; }
+.g-hero { grid-template-columns: minmax(320px, 1.7fr) repeat(4, minmax(150px, 1fr)); }
+.g-2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.g-3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.g-21 { grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); }
+@media (max-width: 1320px) { .g-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g-hero .hero { grid-column: 1 / -1; } .g-21 { grid-template-columns: 1fr; } }
+.hero { background: var(--hero); display: flex; align-items: center; gap: 18px; position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--aqua) 26%, transparent), transparent 70%); pointer-events: none; }
+.ring { width: 108px; height: 108px; flex: none; position: relative; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+.ring .bgc { stroke: var(--s0); }
+.ring .fgc { stroke: url(#ringGrad); transition: stroke-dashoffset 1s cubic-bezier(.2, .8, .2, 1); }
+.ring .mid { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; line-height: 1.1; }
+.ring .mid b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.ring .mid span { display: block; font-size: 11px; color: var(--muted); }
+.hero h3 { margin: 0 0 4px; font-size: 15px; }
+.hero p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+.hero p b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.kpi { display: flex; flex-direction: column; gap: 2px; cursor: default; transition: transform .15s, border-color .15s; }
+.kpi:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.kpi .l { font-size: 12px; color: var(--muted); }
+.kpi .n { font-size: 30px; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.kpi .n small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 3px; }
+.kpi .s { font-size: 12px; color: var(--muted); }
+.kpi .spark { margin-top: auto; padding-top: 8px; height: 40px; }
+.spark svg { width: 100%; height: 32px; display: block; overflow: visible; }
+.delta { font-size: 12px; font-variant-numeric: tabular-nums; }
+.delta.up { color: var(--aqua); } .delta.down { color: var(--bad); }
+.tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.tile { border-radius: 12px; box-shadow: var(--glow); }
+.tile .n { font-size: 26px; }
+.scroll, .bars, .notes, .st-card, .rv, .md { border-radius: 12px; }
+th { background: var(--panel); }
+.chip.info { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.btn { border-radius: 8px; transition: border-color .15s, background .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn.primary { color: #fff; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; padding: 2px; background: var(--panel); flex-wrap: wrap; gap: 2px; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: none; color: var(--muted); padding: 5px 11px; border-radius: 7px; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg button .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--aqua); margin-left: 5px; vertical-align: 2px; }
+
+/* 柱状图（每天一根，按结果分段） */
+.cols { display: flex; align-items: flex-end; gap: 10px; height: 190px; padding: 18px 2px 0; border-bottom: 1px solid var(--line); position: relative; }
+.cols .col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; cursor: pointer; position: relative; }
+.cols .col .v { font-size: 11px; color: var(--muted); margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+.cols .col .stack { width: min(100%, 42px); display: flex; flex-direction: column-reverse; gap: 2px; transform-origin: bottom; animation: grow .6s cubic-bezier(.2, .8, .2, 1) both; }
+.cols .col .stack i { display: block; width: 100%; min-height: 2px; }
+.cols .col .stack i:last-child { border-radius: 4px 4px 0 0; }
+.cols .col:hover .stack, .cols .col.on .stack { filter: brightness(1.12); }
+.cols .col.on::after { content: ""; position: absolute; bottom: -7px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.cols .goal { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--muted); opacity: .45; pointer-events: none; }
+.cols .goal span { position: absolute; right: 0; top: -17px; font-size: 11px; color: var(--muted); }
+.colx { display: flex; gap: 10px; padding: 6px 2px 0; }
+.colx span { flex: 1; text-align: center; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.lg { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.lg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+/* 横向条 */
+.hb { display: grid; grid-template-columns: minmax(84px, max-content) minmax(60px, 1fr) max-content; gap: 6px 12px; align-items: center; font-size: 13px; }
+.hb .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+.hb .lbl.thin, .hb .val.thin { color: var(--muted); }
+.hb .trk { height: 12px; background: var(--s0); border-radius: 4px; display: flex; gap: 2px; overflow: hidden; position: relative; }
+.hb .trk i { display: block; height: 100%; transform-origin: left; animation: growX .6s cubic-bezier(.2, .8, .2, 1) both; }
+.hb .trk i:first-child { border-radius: 4px 0 0 4px; }
+.hb .base { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px solid var(--fg); opacity: .55; }
+.hb .val { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
+.hb .val b { color: var(--fg); font-weight: 600; }
+.hb .row { display: contents; cursor: default; }
+
+/* 漏斗 */
+.funnel { display: flex; flex-direction: column; gap: 8px; }
+.funnel .st { display: grid; grid-template-columns: 96px 1fr 120px; gap: 12px; align-items: center; }
+.funnel .st .bar { height: 30px; border-radius: 6px; transform-origin: left; animation: growX .7s cubic-bezier(.2, .8, .2, 1) both; min-width: 4px; display: block; }
+.funnel .st .k { font-size: 13px; }
+.funnel .st .num { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.funnel .st .num b { font-size: 18px; color: var(--fg); margin-right: 6px; }
+
+/* 热力格 */
+.hm { display: grid; gap: 4px; font-size: 12px; }
+.hm .hd { color: var(--muted); padding: 4px 6px; white-space: nowrap; }
+.hm .cell { border-radius: 8px; padding: 8px 8px; min-height: 54px; display: flex; flex-direction: column; justify-content: center; align-items: center; line-height: 1.3; cursor: default; border: 1px solid transparent; }
+.hm .cell:hover { border-color: var(--fg); }
+.hm .cell b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.hm .cell span { font-size: 11px; opacity: .85; }
+.hm .cell.empty { background: var(--panel2); color: var(--muted); }
+.hm .star { color: var(--aqua); font-weight: 700; }
+
+.find { display: flex; flex-direction: column; gap: 8px; }
+.find .it { display: grid; grid-template-columns: 1fr max-content; gap: 2px 12px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); border-left: 3px solid var(--aqua); }
+.find.badl .it { border-left-color: var(--rej); }
+.find .it .t { font-weight: 600; }
+.find .it .t small { font-weight: 400; color: var(--muted); margin-right: 6px; }
+.find .it .d { grid-column: 1 / -1; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.find .it .r { font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+
+.leads { display: flex; flex-direction: column; }
+.leads .ld { display: grid; grid-template-columns: max-content 1fr max-content; gap: 2px 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); align-items: center; cursor: pointer; }
+.leads .ld:last-child { border-bottom: 0; }
+.leads .ld:hover .co { color: var(--accent); }
+.leads .ld .co { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leads .ld .tx { grid-column: 2 / -1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leads .ld .dt { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.score { display: flex; align-items: center; gap: 8px; min-width: 96px; }
+.score b { width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+.score .m { flex: 1; height: 8px; border-radius: 4px; background: var(--s0); overflow: hidden; }
+.score .m i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--aqua)); }
+.wk { display: flex; flex-direction: column; gap: 10px; }
+.wk .hd { display: flex; align-items: baseline; gap: 8px; }
+.wk .hd b { font-size: 16px; }
+.wk .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.wk .nums div { display: flex; flex-direction: column; }
+.wk .nums .l { font-size: 12px; color: var(--muted); }
+.wk .nums .n { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.take { margin: 0; padding-left: 18px; line-height: 1.8; }
+.take li b { font-variant-numeric: tabular-nums; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 0; }
+.banner { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 9px 14px; font-size: 13px; }
+.lc svg { width: 100%; height: 120px; display: block; overflow: visible; }
+.lc .ax { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.lc circle { cursor: pointer; }
+
+#tip { position: fixed; z-index: 100; pointer-events: none; background: var(--fg); color: var(--bg); padding: 8px 11px; border-radius: 8px; font-size: 12px; line-height: 1.6; max-width: 300px; box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .5); opacity: 0; transition: opacity .12s; font-variant-numeric: tabular-nums; white-space: pre-line; }
+#tip.on { opacity: 1; }
+#tip b { display: block; font-size: 13px; }
+
+/* ⌘K 搜索 */
+#pal { position: fixed; inset: 0; z-index: 200; background: rgba(6, 10, 16, .55); backdrop-filter: blur(3px); display: grid; place-items: start center; padding-top: 12vh; }
+#pal .box { width: min(620px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .6); overflow: hidden; animation: fadeUp .16s ease both; }
+#pal input { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--fg); font: inherit; font-size: 16px; padding: 14px 18px; outline: none; }
+#pal .res { max-height: 52vh; overflow-y: auto; padding: 6px; }
+#pal .r { display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+#pal .r[aria-selected="true"] { background: var(--accent-soft); }
+#pal .r .k { font-size: 11px; color: var(--muted); flex: none; width: 52px; }
+#pal .r .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pal .r .x { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#pal .hint { padding: 8px 16px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); display: flex; gap: 14px; }
+
+@media (max-width: 860px) {
+  .shell { grid-template-columns: 1fr; }
+  .side { position: sticky; top: 0; z-index: 30; height: auto; flex-direction: row; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; gap: 8px; }
+  .side .foot, .brand small, .brand > div:last-child, nav .grp { display: none; }
+  .brand { flex: none; padding: 0; }
+  nav { flex-direction: row; }
+  nav button { padding: 6px 10px; }
+  .wrap { padding: 0 16px 60px; }
+  .top { position: static; }
+  .g-hero { grid-template-columns: 1fr 1fr; }
+  .funnel .st { grid-template-columns: 72px 1fr 96px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3987e5"/><stop offset="1" stop-color="#1baf7a"/></linearGradient></defs></svg>
+<div class="shell">
+<aside class="side">
+  <div class="brand"><div class="logo">投</div><div><b id="brand-title">投递台</b><small id="brand-sub">本机数据</small></div></div>
+  <nav role="tablist" id="tabs">
+    <button role="tab" data-tab="home" data-ic="home" aria-selected="true"><span class="lb">总览</span></button>
+    <button role="tab" data-tab="review" data-ic="check"><span class="lb">待确认</span><span class="cnt" id="c-review"></span></button>
+    <div class="grp">分析</div>
+    <button role="tab" data-tab="daily" data-ic="day"><span class="lb">每日</span></button>
+    <button role="tab" data-tab="weekly" data-ic="week"><span class="lb">每周</span></button>
+    <button role="tab" data-tab="odds" data-ic="target"><span class="lb">机会</span></button>
+    <button role="tab" data-tab="strategy" data-ic="table"><span class="lb">分组明细表</span></button>
+    <div class="grp">记录</div>
+    <button role="tab" data-tab="apps" data-ic="send"><span class="lb">投递明细</span><span class="cnt" id="c-apps"></span></button>
+    <button role="tab" data-tab="inbox" data-ic="msg"><span class="lb">待处理消息</span><span class="cnt" id="c-inbox"></span></button>
+    <div class="grp">库存</div>
+    <button role="tab" data-tab="types" data-ic="layers"><span class="lb">岗位分类</span></button>
+    <button role="tab" data-tab="pool" data-ic="box"><span class="lb">候选池</span><span class="cnt" id="c-pool"></span></button>
+    <button role="tab" data-tab="cards" data-ic="search"><span class="lb">搜索结果</span><span class="cnt" id="c-cards"></span></button>
+    <button role="tab" data-tab="skipped" data-ic="skip"><span class="lb">跳过</span><span class="cnt" id="c-skipped"></span></button>
+    <div class="grp">材料</div>
+    <button role="tab" data-tab="docs" data-ic="doc"><span class="lb">简历</span><span class="cnt" id="c-docs"></span></button>
+    <button role="tab" data-tab="greet" data-ic="quote"><span class="lb">招呼语</span><span class="cnt" id="c-greet"></span></button>
+    <button role="tab" data-tab="interview" data-ic="mic"><span class="lb">面试</span><span class="cnt" id="c-iv"></span></button>
+    <div class="grp">建议</div>
+    <button role="tab" data-tab="suggest" data-ic="bulb"><span class="lb">建议栏</span><span class="cnt" id="c-sg"></span></button>
+  </nav>
+  <div class="foot"><kbd>⌘K</kbd> 搜索 · <kbd>1</kbd>-<kbd>9</kbd> 切页 · <kbd>T</kbd> 换肤</div>
+</aside>
+<main class="wrap">
+  <div class="top">
+    <h1 id="pg-title">总览</h1>
+    <div class="sub" id="sync">正在读取本机数据…</div>
+    <button class="kbtn" id="btn-pal" aria-label="搜索">搜公司、岗位、页面 <kbd>⌘K</kbd></button>
+    <button class="kbtn" id="btn-theme" aria-label="切换深浅色">浅色 / 深色</button>
+  </div>
+  <div id="err" class="err" hidden></div>
+
+  <section data-panel="home">
+    <div class="grid" style="gap:16px">
+      <div class="grid g-hero" id="hm-hero"></div>
+      <div class="grid g-21">
+        <div class="card"><h2>每天发出去的，后来怎么样了 <small>点某一天看当天详情</small></h2>
+          <div class="lg" id="hm-lg"></div><div class="cols" id="hm-cols"></div><div class="colx" id="hm-colx"></div></div>
+        <div class="card"><h2>从发出到想聊 <small>全部投递</small></h2><div class="funnel" id="hm-funnel"></div><p class="note" id="hm-funnel-note" style="margin-top:10px"></p></div>
+      </div>
+      <div class="grid g-3">
+        <div class="card"><h2>哪类岗位更容易有回应 <button class="more" data-go="odds">看完整分析</button></h2><div class="find" id="hm-good"></div></div>
+        <div class="card"><h2>现在最值得投的库存 <button class="more" data-go="odds">看全部排名</button></h2><div class="leads" id="hm-rank"></div></div>
+        <div class="card"><h2>最近的动静 <button class="more" data-go="inbox">待处理消息</button></h2><div class="leads" id="hm-leads"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-panel="daily" hidden>
+    <div class="grid">
+      <div class="seg" id="dy-dates" role="group" aria-label="选日期"></div>
+      <div class="banner" id="dy-fresh" hidden></div>
+      <div class="tiles" id="dy-tiles"></div>
+      <div class="grid g-2">
+        <div class="card"><h2>几点发的 <small>每小时发出数</small></h2><div class="cols" id="dy-hours" style="height:150px"></div><div class="colx" id="dy-hoursx"></div></div>
+        <div class="card"><h2>按岗位类型 <small>发出数 · 已读 · 想聊</small></h2><div class="lg" id="dy-lg"></div><div class="hb" id="dy-cat"></div></div>
+        <div class="card"><h2>按招呼语模板</h2><div class="hb" id="dy-tpl"></div></div>
+        <div class="card"><h2>按薪资下限</h2><div class="hb" id="dy-lo"></div></div>
+        <div class="card"><h2>按城市</h2><div class="hb" id="dy-city"></div></div>
+        <div class="card"><h2>当天有结果的 <small>想聊、要简历、回绝</small></h2><div class="leads" id="dy-leads"></div></div>
+      </div>
+      <div class="card"><h2>和其他日子比 <small>已读率只看发出满 24 小时的</small></h2><div class="grid g-3" id="dy-trend"></div></div>
+      <div><h2 style="margin:6px 0 10px">当天的文字复盘</h2><div class="tools" id="rc-chips" hidden></div><div class="md" id="rc-body"></div></div>
+    </div>
+  </section>
+
+  <section data-panel="weekly" hidden>
+    <div class="grid">
+      <div class="card"><h2>这周和上周比</h2><ul class="take" id="wk-take"></ul></div>
+      <div class="grid g-2" id="wk-cards"></div>
+      <div class="grid g-2">
+        <div class="card"><h2>每周投的岗位类型 <small>占当周发出数的比例</small></h2><div class="lg" id="wk-cat-lg"></div><div class="hb" id="wk-cat"></div></div>
+        <div class="card"><h2>每周投的薪资下限 <small>占比</small></h2><div class="lg" id="wk-lo-lg"></div><div class="hb" id="wk-lo"></div></div>
+      </div>
+      <div class="card"><h2>分类型看每周结果</h2><div class="scroll" style="border:0"><table><thead id="wk-th"></thead><tbody id="wk-tb"></tbody></table></div></div>
+      <div class="card"><h2>每周想聊、要简历的岗位</h2><div class="leads" id="wk-leads"></div></div>
+    </div>
+  </section>
+
+  <section data-panel="odds" hidden>
+    <div class="grid">
+      <div class="card"><h2>先说结论</h2><ul class="take" id="od-take"></ul><p class="note" id="od-base" style="margin-top:8px"></p></div>
+      <div class="grid g-2">
+        <div class="card"><h2>更容易有回应的 <small>已读率、想聊率都高于平均</small></h2><div class="find" id="od-good"></div></div>
+        <div class="card"><h2>基本没戏的 <small>投了多半白投</small></h2><div class="find badl" id="od-bad"></div></div>
+      </div>
+      <div class="card"><h2>岗位类型 × 薪资下限 <small>格子越深已读率越高，★ 是想聊/要简历的个数</small></h2><div class="hm" id="od-hm"></div></div>
+      <div class="card"><h2>换个角度切 <small>竖线是全体已读率</small></h2>
+        <div class="seg" id="od-dims" role="group" aria-label="选维度" style="margin-bottom:12px"></div>
+        <div class="lg"><span><i style="background:var(--s2)"></i>已读率</span><span><i style="background:var(--aqua)"></i>想聊/要简历率</span></div>
+        <div class="hb" id="od-dim"></div><p class="note" id="od-dim-note" style="margin-top:10px"></p></div>
+      <div class="card"><h2>这个估法准不准 <small>把已经发出去的按预估分分成三组，看实际结果</small></h2><div class="hb" id="od-back"></div><p class="note" id="od-back-note" style="margin-top:10px"></p></div>
+      <div class="card"><h2>库存排名 <small id="od-rank-n"></small></h2>
+        <div class="tools" style="margin-bottom:10px"><select id="od-cat" aria-label="岗位类型"><option value="">全部类型</option></select>
+          <select id="od-city" aria-label="城市"><option value="">全部城市</option></select>
+          <select id="od-jd" aria-label="是否读过 JD"><option value="1">只看读过 JD 的（估得准）</option><option value="">全部</option></select>
+          <select id="od-lo" aria-label="薪资下限"><option value="0">薪资不限</option></select>
+          <input type="search" id="od-q" placeholder="搜公司、岗位" aria-label="搜索库存"></div>
+        <div class="scroll"><table><thead><tr><th>机会分</th><th>公司</th><th>岗位</th><th>薪资</th><th>城市</th><th>预计已读</th><th>已读后想聊</th><th>加分 / 减分</th></tr></thead><tbody id="od-rank"></tbody></table></div>
+        <p class="note" style="margin-top:10px">机会分是在全部库存里的排位（100 最高）。只读过搜索卡片、没读 JD 的岗位不知道公司规模和联系人活跃度，分数会挤在中间。</p></div>
+    </div>
+  </section>
+
+  <section data-panel="review" hidden>
+    <div class="rv-head"><p class="sub" id="rv-info">每个岗位只决定投或不投，招呼语可以直接改字。</p>
+      <button class="btn" id="rv-submit" disabled>处理完会自动提交</button></div>
+    <div class="rv-list" id="rv-list"></div>
+  </section>
+
+  <section data-panel="docs" hidden>
+    <div class="rs-head"><h3>简历文件</h3><span class="sub">点卡片在新标签页里直接改字，改完按 ⌘S 存回文件；要导出 PDF 跟助手说一声</span></div>
+    <div class="rs-grid" id="rs-links"></div>
+    <div class="dc-layout">
+      <aside class="dc-side"><div class="dc-side-h">文字稿与草稿</div><div class="dc-list" id="dc-chips" role="tablist" aria-label="文档" aria-orientation="vertical"></div></aside>
+      <div class="dc-main">
+        <p class="dc-info" id="dc-info"></p>
+        <div class="notes" id="dc-qs" hidden></div>
+        <div class="md" id="dc-body"></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-panel="greet" hidden>
+    <p class="sub" id="gr-info" style="margin:0 0 12px"></p>
+    <div class="gr-cards" id="gr-cards"></div>
+    <div class="card gr-log" style="margin-top:20px">
+      <h2>迭代记录 <small id="gr-log-sub"></small><button class="btn" id="gr-log-edit" style="margin-left:auto">改记录</button></h2>
+      <div class="md" id="gr-log"></div>
+      <textarea class="gr-ta" id="gr-log-ta" hidden aria-label="迭代记录"></textarea>
+      <h3 style="margin:18px 0 8px">各版本效果 <small class="sub">只算发出满 24 小时的；正向 = 对方要简历或约聊</small></h3>
+      <div class="scroll"><table><thead><tr><th>模板</th><th class="num">发出</th><th class="num">满 24 小时</th><th class="num">已读率</th><th class="num">正向</th><th class="num">正向率</th><th class="num">回绝</th></tr></thead><tbody id="gr-stats"></tbody></table></div>
+      <p class="note" id="gr-note" style="margin-top:10px"></p>
+    </div>
+  </section>
+
+  <section data-panel="interview" hidden>
+    <h3 style="margin:0 0 8px">面试记录 <small class="sub">电话、视频、现场都记在这里，一场一条；选了对应的投递，漏斗里的"约面试"会自动算上</small></h3>
+    <div class="tools"><button class="btn primary" id="ivl-add">+ 记一场面试</button><span class="sub" id="ivl-sum"></span></div>
+    <form id="ivl-form" class="ivl-form" hidden>
+      <div class="ivl-grid">
+        <label>日期<input type="date" name="date"></label>
+        <label>时间<input name="time" placeholder="如 11:00"></label>
+        <label>公司<input name="company" list="ivl-cos" required placeholder="输入会自动匹配投递记录"></label>
+        <label>岗位<input name="job"></label>
+        <label>形式<select name="kind"><option>电话</option><option>视频</option><option>现场</option><option>电话约面</option></select></label>
+        <label>轮次<select name="round"><option>HR 初筛</option><option selected>一面</option><option>二面</option><option>三面</option><option>终面</option><option>HR 面</option></select></label>
+        <label>状态<select name="status"><option>约好了</option><option>已面·等结果</option><option>进下一轮</option><option>没过</option><option>拿到offer</option><option>我拒了/没去</option></select></label>
+        <label>面试官 / 联系人<input name="interviewer" placeholder="如 HR 王女士、业务负责人"></label>
+      </div>
+      <label class="ivl-wide">备注<textarea name="note" placeholder="怎么约的、对方透露的信息、下一步"></textarea></label>
+      <label class="ivl-wide">复盘<textarea name="review" placeholder="问了什么、怎么答的、哪里卡住了（记得多少写多少）" style="min-height:110px"></textarea></label>
+      <p class="sub" id="ivl-app"></p>
+      <div class="tools"><button class="btn primary" type="submit">保存</button><button class="btn" type="button" id="ivl-cancel">取消</button><button class="btn" type="button" id="ivl-del" hidden>删除这条</button></div>
+      <datalist id="ivl-cos"></datalist>
+    </form>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>日期</th><th>公司 · 岗位</th><th>形式</th><th>轮次</th><th>状态</th><th>备注</th><th></th></tr></thead><tbody id="ivl-rows"></tbody></table></div>
+    <h3 style="margin:22px 0 8px">面试材料</h3>
+    <div class="tools" id="iv-chips" role="tablist" aria-label="面试材料"></div>
+    <p class="sub" id="iv-info" style="margin:8px 0"></p>
+    <div class="notes" id="iv-qs" hidden></div>
+    <div class="md" id="iv-body" style="margin-top:16px"></div>
+  </section>
+
+  <section data-panel="suggest" hidden>
+    <p class="sub" style="margin:0 0 10px">我看到的改进建议放这里，一条一张卡。你点「采纳 / 不要 / 以后再说」，想补充的写在回复框里，我下次会按你的回复去做。你自己有想法也可以在最下面加一条。</p>
+    <div class="tools" id="sg-filter" role="tablist" aria-label="筛选"></div>
+    <div id="sg-list" style="margin-top:10px"></div>
+    <form id="sg-form" class="ivl-form" style="margin-top:18px">
+      <b>我也提一条</b>
+      <label class="ivl-wide">标题<input name="sgtitle" required placeholder="一句话说想改什么"></label>
+      <label class="ivl-wide">细节<textarea name="detail" placeholder="可以不写"></textarea></label>
+      <div class="tools" style="margin-top:8px"><button class="btn primary" type="submit">加上</button></div>
+    </form>
+  </section>
+
+  <section data-panel="strategy" hidden>
+    <div class="notes"><b>现在能下的结论</b><ul id="st-notes"></ul></div>
+    <p class="sub" id="st-info" style="margin:12px 0"></p>
+    <div class="st-grid" id="st-grid"></div>
+  </section>
+
+  <section data-panel="types" hidden>
+    <p class="sub">按岗位类型看：这类投了多少、对方反应怎么样、还有多少没投。库存只算<span id="ty-min"></span>没被规则排除的岗位；“读过 JD”的是已经看过详情的，其中有些是当时没放进批次或你点了不投的。</p>
+    <div class="tools" id="ty-chips" role="tablist" aria-label="岗位类型"></div>
+    <div class="tiles" id="ty-tiles" style="margin:12px 0"></div>
+    <h2>已投的</h2>
+    <div class="scroll"><table><thead><tr><th>日期</th><th>公司</th><th>岗位</th><th>薪资</th><th>城市</th><th>状态</th></tr></thead><tbody id="ty-applied"></tbody></table></div>
+    <h2 style="margin-top:20px">还没投的库存</h2>
+    <div class="tools"><select id="ty-band" aria-label="薪资档"><option value="">全部薪资档</option><option value="主力" id="ty-main">主力档</option><option value="冲刺" id="ty-stretch">冲刺档</option><option value="其他">其他</option></select>
+      <select id="ty-read" aria-label="是否读过 JD"><option value="">读没读过 JD 都看</option><option value="1">只看读过 JD 的</option><option value="0">只看没读过的</option></select></div>
+    <div class="scroll"><table><thead><tr><th>首次看到</th><th>公司</th><th>岗位</th><th>薪资</th><th>地点</th><th>档位</th><th>JD</th></tr></thead><tbody id="ty-stock"></tbody></table></div>
+  </section>
+
+  <section data-panel="apps" hidden>
+    <div class="tools"><select id="f-dir" aria-label="方向"><option value="">全部方向</option></select>
+      <select id="f-st" aria-label="状态"><option value="">全部状态</option><option>未读</option><option>已读未回</option><option>想聊/要简历</option><option>已回复</option><option>婉拒</option><option>未同步</option></select>
+      <input type="search" id="f-q" placeholder="搜公司、岗位、招呼语" aria-label="搜索"></div>
+    <div class="scroll"><table><thead><tr><th>日期</th><th>公司</th><th>岗位</th><th>薪资</th><th>城市</th><th>方向</th><th>状态</th><th>最后一条</th></tr></thead><tbody id="t-apps"></tbody></table></div>
+  </section>
+
+  <section data-panel="inbox" hidden>
+    <p class="sub">对方最后发言、还没接话的会话。想回的请本人在 Boss 上处理；不想理的点“不感兴趣”，对方没有新消息就不会再出现。</p>
+    <div class="scroll"><table><thead><tr><th>时间</th><th>公司</th><th>联系人</th><th>来源</th><th>判断</th><th>最后一条</th><th></th></tr></thead><tbody id="t-inbox"></tbody></table></div>
+  </section>
+
+  <section data-panel="pool" hidden>
+    <p class="sub">打开过详情页、还没投也没跳过的岗位。规则筛查自动完成，是否合适和招呼语仍需人工/模型判断。</p>
+    <div class="tools"><select id="f-v" aria-label="筛查结果"><option value="">全部</option><option value="ok">无问题</option><option value="warn">需留意</option><option value="bad">按规则跳过</option></select></div>
+    <div class="scroll"><table><thead><tr><th>首次看到</th><th>公司</th><th>岗位</th><th>薪资</th><th>经验/学历</th><th>规则筛查</th></tr></thead><tbody id="t-pool"></tbody></table></div>
+  </section>
+
+  <section data-panel="cards" hidden>
+    <p class="sub">搜索页上出现过、还没点开详情的岗位（只有卡片信息，规则筛查不含 JD 部分）。</p>
+    <div class="tools"><select id="f-cv" aria-label="筛查结果"><option value="">全部</option><option value="ok">无问题</option><option value="warn">需留意</option><option value="bad">按规则跳过</option></select></div>
+    <div class="scroll"><table><thead><tr><th>首次看到</th><th>搜索词</th><th>公司</th><th>岗位</th><th>薪资</th><th>地点</th><th>规则筛查</th></tr></thead><tbody id="t-cards"></tbody></table></div>
+  </section>
+
+  <section data-panel="skipped" hidden>
+    <div class="scroll"><table><thead><tr><th>日期</th><th>公司</th><th>岗位</th><th>薪资</th><th>城市</th><th>原因</th></tr></thead><tbody id="t-skipped"></tbody></table></div>
+  </section>
+  <footer class="phone" id="phone" hidden></footer>
+</main>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } for (const c of kids) e.append(c instanceof Node ? c : document.createTextNode(c ?? '')); return e; };
+const REJECT = /不合适|不太合适|达不到|不匹配|暂不考虑|已招到|已经招到|祝顺利|祝您.{0,4}顺利|不符合|没有合适/;
+const OLD_STYLE = /比较对口|希望进一步沟通/;
+let DATA = null, PROF = {};
+const openRows = new Set();
+
+function statusOf(a) {
+  const x = a.x || {};
+  if (x.stage) return x.stage === '拿到offer' && x.offerK ? `拿到offer ${x.offerK}K` : x.stage;
+  const L = DATA && DATA.insights && DATA.insights.labels[x.id];
+  if (L) { if (L.outcome === '回绝') return '婉拒'; if (L.positive) return '想聊/要简历'; if (L.replied) return '已回复'; if (L.read) return '已读未回'; }
+  if (x.replyClass === '婉拒') return '婉拒';
+  if (x.replied) return '已回复';
+  if (x.read) return '已读未回';
+  if (x.synced) return '未读';
+  return '未同步';
+}
+const stClass = { '想聊/要简历': 'ok', '未读': '', '已读未回': 'warn', '已回复': 'ok', '婉拒': 'bad', '未同步': '', '要了简历': 'ok', '约了面试': 'ok', '面试完': 'ok', '没成': 'bad' };
+
+function outcomeBox(a) {
+  const x = a.x || {}; const box = el('div', { class: 'oc' });
+  const set = async (stage, extra = {}) => { const r = await api('/api/outcome', { id: x.id, stage, ...extra }); if (!r.ok) return alert(r.error); load(); };
+  for (const st of ['要了简历', '约了面试', '面试完', '没成']) {
+    const b = el('button', { class: 'btn' + (x.stage === st ? ' on' : ''), text: st });
+    b.onclick = (e) => { e.stopPropagation(); set(st); }; box.append(b);
+  }
+  const amt = el('input', { type: 'number', placeholder: '月薪 K', 'aria-label': 'offer 月薪（K）', min: '0', step: '0.5' }); if (x.offerK) amt.value = x.offerK;
+  amt.onclick = (e) => e.stopPropagation();
+  const ob = el('button', { class: 'btn' + (x.stage === '拿到offer' ? ' on' : ''), text: '拿到 offer' });
+  ob.onclick = (e) => { e.stopPropagation(); if (!amt.value) return alert('先填 offer 的月薪（单位 K）'); set('拿到offer', { offerK: amt.value }); };
+  box.append(ob, amt);
+  if (x.stage) { const c = el('button', { class: 'btn', text: '清空' }); c.onclick = (e) => { e.stopPropagation(); set(''); }; box.append(c); }
+  return box;
+}
+
+function bars(box, rows, max) {
+  box.replaceChildren();
+  if (!rows.length) { box.append(el('div', { class: 'empty', text: '还没有数据' })); return; }
+  max = max || Math.max(1, ...rows.map((r) => r.total));
+  for (const r of rows) {
+    const track = el('div', { class: 'track' });
+    for (const s of r.segs) { const seg = el('div', { class: 'seg' }); seg.style.width = (s.v / max * 100) + '%'; seg.style.background = s.c; seg.title = s.label + ' ' + s.v; track.append(seg); }
+    box.append(el('div', { class: 'bar' }, el('span', { text: r.label }), track, el('span', { class: 'v', text: r.value })));
+  }
+}
+
+function render() {
+  const d = DATA; if (!d) return;
+  const apps = d.applications.map((a, i) => ({ ...a, _i: i, _st: statusOf(a), _style: OLD_STYLE.test(a['招呼语'] || '') ? '旧模板' : '口语写法' }));
+  const dates = [...new Set(apps.map((a) => a['日期']).filter(Boolean))].sort();
+  const last = dates[dates.length - 1] || '';
+  const todayN = apps.filter((a) => a['日期'] === last).length;
+  const cnt = (st) => apps.filter((a) => a._st === st).length;
+  const readN = apps.filter((a) => ['已读未回', '已回复', '婉拒'].includes(a._st)).length;
+  const replyN = cnt('已回复') + cnt('婉拒');
+  const pct = (n) => apps.length ? Math.round(n / apps.length * 100) + '%' : '—';
+
+  // 投递明细
+  const fd = $('#f-dir').value, fs = $('#f-st').value, fq = $('#f-q').value.trim();
+  const list = apps.filter((a) => (!fd || (a['方向'] || '未填') === fd) && (!fs || a._st === fs) && (!fq || [a['公司'], a['岗位'], a['招呼语']].join(' ').includes(fq)))
+    .sort((a, b) => (b['日期'] || '').localeCompare(a['日期'] || '') || b._i - a._i);
+  const tb = $('#t-apps'); tb.replaceChildren();
+  if (!list.length) tb.append(el('tr', {}, Object.assign(el('td', { class: 'empty', text: '没有符合条件的投递' }), { colSpan: 8 })));
+  for (const a of list) {
+    const key = a['公司'] + '|' + a['岗位'];
+    const tr = el('tr', { class: 'row', tabindex: '0' },
+      el('td', { class: 'nw', text: a['日期'] }), el('td', { text: a['公司'] }), el('td', { text: a['岗位'] }), el('td', { class: 'nw', text: a['薪资'] }), el('td', { class: 'nw', text: a['城市'] }),
+      el('td', {}, el('span', { class: 'chip ok', text: a['方向'] || '未填' })),
+      el('td', {}, el('span', { class: 'chip ' + stClass[a._st], text: a._st })),
+      el('td', { text: (a.chatLast || '').slice(0, 40) + ((a.chatLast || '').length > 40 ? '…' : '') }));
+    const toggle = () => { openRows.has(key) ? openRows.delete(key) : openRows.add(key); render(); };
+    tr.addEventListener('click', toggle); tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') toggle(); });
+    tb.append(tr);
+    if (openRows.has(key)) {
+      const msgs = el('div', { class: 'msgs' });
+      for (const m of a.messages || []) msgs.append(el('div', { class: 'msg' + (m.from === 'me' ? ' me' : '') }, el('div', { class: 'who', text: m.from === 'me' ? '我' : m.from === 'them' ? '对方' : '系统' }), m.text));
+      if (!(a.messages || []).length) msgs.append(el('div', { class: 'sub', text: a.chatLast ? '最后一条：' + a.chatLast : '还没同步到会话内容（本人在 Boss 点开会话后会自动同步）' }));
+      const grid = el('div', { class: 'detail-grid' },
+        el('div', {}, el('h4', { text: '进展（你来点，用来统计面试率和 offer）' }), outcomeBox(a), el('h4', { text: '发出的招呼语' }), el('p', { text: a['招呼语'] }), el('h4', { text: '备注' }), el('p', { text: a['备注'] || '—' }), el('h4', { text: '联系人 / 地址' }), el('p', { text: (a.hr || '—') + '\n' + (a.address || '') })),
+        el('div', {}, el('h4', { text: '岗位描述' }), a.jd ? el('div', { class: 'jd', text: a.jd }) : el('p', { class: 'sub', text: '这个岗位的 JD 还没存进来（读过详情页的岗位会自动存）' }), a.jobUrl ? el('p', {}, el('a', { href: a.jobUrl, target: '_blank', rel: 'noopener', text: '打开岗位页' })) : ''),
+        el('div', {}, el('h4', { text: '沟通记录' }), msgs));
+      const td = el('td', {}, grid); td.colSpan = 8;
+      tb.append(el('tr', { class: 'detail' }, td));
+    }
+  }
+
+  // 待处理消息
+  const ti = $('#t-inbox'); ti.replaceChildren();
+  const RC = { '正向': 'ok', '婉拒': 'bad', '客套': '', '其他回复': 'warn' };
+  const inbox = [...d.inbox].sort((a, b) => (a.replyClass === '正向' ? 0 : a.replyClass === '其他回复' ? 1 : 2) - (b.replyClass === '正向' ? 0 : b.replyClass === '其他回复' ? 1 : 2));
+  if (!inbox.length) ti.append(el('tr', {}, Object.assign(el('td', { class: 'empty', text: d.chatsAt ? '没有待处理的消息' : '还没同步聊天列表' }), { colSpan: 7 })));
+  for (const c of inbox) {
+    const no = el('button', { class: 'btn', text: '不感兴趣' });
+    no.onclick = async () => { await api('/api/inbox/dismiss', { key: c.key }); load(); };
+    ti.append(el('tr', {}, el('td', { class: 'nw', text: c.time }), el('td', { text: c.company || '（未显示公司）' }), el('td', { text: c.name + ' ' + (c.hrTitle || '') }),
+      el('td', {}, el('span', { class: 'chip' + (c.kind === '对方主动找来' ? ' ok' : ''), text: c.kind })),
+      el('td', {}, el('span', { class: 'chip ' + (RC[c.replyClass] || ''), text: c.replyClass === '正向' ? '想聊 / 要简历' : c.replyClass === '其他回复' ? '需要看一眼' : c.replyClass || '—' })), el('td', { text: c.last }), el('td', { class: 'nw' }, no)));
+  }
+
+  // 候选池 / 搜索结果
+  const flagRow = (flags) => { const td = el('td'); if (!flags.length) td.append(el('span', { class: 'chip ok', text: '规则内' })); for (const [lv, t] of flags) td.append(el('span', { class: 'chip ' + lv, text: t })); return td; };
+  const fv = $('#f-v').value; const tp = $('#t-pool'); tp.replaceChildren();
+  const pool = d.pool.filter((p) => !fv || p.verdict === fv);
+  if (!pool.length) tp.append(el('tr', {}, Object.assign(el('td', { class: 'empty', text: '候选池是空的（打开岗位详情页会自动加进来）' }), { colSpan: 6 })));
+  for (const p of pool) {
+    const key = 'pool|' + p.id;
+    const tr = el('tr', { class: 'row', tabindex: '0' }, el('td', { class: 'nw', text: (p.seenAt || '').slice(5, 16) }), el('td', { text: p.company }), el('td', { text: p.title }), el('td', { class: 'nw', text: p.salary }), el('td', { class: 'nw', text: [p.experience, p.degree].filter(Boolean).join(' / ') }), flagRow(p.flags));
+    const toggle = () => { openRows.has(key) ? openRows.delete(key) : openRows.add(key); render(); };
+    tr.addEventListener('click', toggle); tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') toggle(); });
+    tp.append(tr);
+    if (openRows.has(key)) { const td = el('td', {}, el('div', { class: 'detail-grid' }, el('div', {}, el('h4', { text: '岗位描述' }), el('div', { class: 'jd', text: p.jd })), el('div', {}, el('h4', { text: '地址 / 公司' }), el('p', { text: (p.address || '') + '\n' + (p.companyInfo || '') }), el('p', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener', text: '打开岗位页' }))))); td.colSpan = 6; tp.append(el('tr', { class: 'detail' }, td)); }
+  }
+  const fcv = $('#f-cv').value; const tc = $('#t-cards'); tc.replaceChildren();
+  const cards = d.cards.filter((p) => !fcv || p.verdict === fcv);
+  if (!cards.length) tc.append(el('tr', {}, Object.assign(el('td', { class: 'empty', text: '还没有搜索结果（在 Boss 搜索岗位时自动记录）' }), { colSpan: 7 })));
+  for (const p of cards) tc.append(el('tr', {}, el('td', { class: 'nw', text: (p.seenAt || '').slice(5, 16) }), el('td', { text: p.query }), el('td', { text: p.company }), el('td', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener', text: p.title })), el('td', { class: 'nw', text: p.salary }), el('td', { text: p.area }), flagRow(p.flags)));
+
+  // 跳过
+  const ts = $('#t-skipped'); ts.replaceChildren();
+  for (const s of [...d.skipped].reverse()) ts.append(el('tr', {}, ...['日期', '公司', '岗位', '薪资', '城市', '原因'].map((f, i) => el('td', { class: i === 0 || i === 3 ? 'nw' : '', text: s[f] }))));
+
+  $('#c-apps').textContent = apps.length; $('#c-inbox').textContent = d.inbox.filter((c) => c.replyClass === '正向' || c.replyClass === '其他回复').length || ''; $('#c-pool').textContent = d.pool.filter((p) => p.verdict !== 'bad').length || '';
+  renderTypes();
+  $('#c-cards').textContent = d.cards.length || ''; $('#c-skipped').textContent = d.skipped.length;
+}
+
+
+
+let TY = '';
+try { TY = localStorage.getItem('ty') || ''; } catch (e) {}
+function renderTypes() {
+  const d = DATA; if (!d || !d.types) return;
+  const types = d.types;
+  if (!types.some((t) => t.name === TY)) TY = (types.find((t) => t.stats.n) || types[0]).name;
+  const chips = $('#ty-chips'); chips.replaceChildren();
+  for (const t of types) {
+    const b = el('button', { class: 'btn' + (t.name === TY ? ' primary' : ''), role: 'tab', 'aria-selected': String(t.name === TY), text: `${t.name} · 已投 ${t.stats.n} · 库存 ${t.stockTotal}` });
+    b.onclick = () => { TY = t.name; try { localStorage.setItem('ty', TY); } catch (e) {} renderTypes(); };
+    chips.append(b);
+  }
+  const t = types.find((x) => x.name === TY); const s = t.stats;
+  const pct = (n) => s.n ? Math.round(n / s.n * 100) + '%' : '—';
+  const tiles = [['已投', s.n, '这类岗位累计'], ['已读', s.read, '占 ' + pct(s.read)], ['要简历', s.resume, '占 ' + pct(s.resume)], ['约面试', s.interview, '占 ' + pct(s.interview)],
+    ['库存', t.stockTotal, `主力 ${t.stockBands['主力']} · 冲刺 ${t.stockBands['冲刺']} · 其他 ${t.stockBands['其他']}`], ['读过 JD', t.stockRead, '已看过详情']];
+  $('#ty-tiles').replaceChildren(...tiles.map(([l, n, sub]) => el('div', { class: 'tile' }, el('span', { class: 'l', text: l }), el('span', { class: 'n', text: n }), el('span', { class: 's', text: sub }))));
+  const ta = $('#ty-applied'); ta.replaceChildren();
+  if (!t.applied.length) ta.append(el('tr', {}, Object.assign(el('td', { class: 'empty', text: '这类岗位还没投过' }), { colSpan: 6 })));
+  for (const a of t.applied) {
+    const st = a.stage || (a.replyClass === '婉拒' ? '婉拒' : a.resume ? '要了简历' : a.replied ? '已回复' : a.read ? '已读未回' : '未读');
+    const cls = st === '婉拒' || st === '没成' ? 'bad' : st === '已读未回' ? 'warn' : st === '未读' ? '' : 'ok';
+    ta.append(el('tr', {}, el('td', { class: 'nw', text: a.date.slice(5) }), el('td', { text: a.company }),
+      el('td', {}, a.url ? el('a', { href: a.url, target: '_blank', rel: 'noopener', text: a.title }) : a.title),
+      el('td', { class: 'nw', text: a.salary }), el('td', { class: 'nw', text: a.city }), el('td', {}, el('span', { class: 'chip ' + cls, text: st }))));
+  }
+  const fb = $('#ty-band').value, fr = $('#ty-read').value;
+  const stock = t.stock.filter((x) => (!fb || x.band === fb) && (!fr || String(Number(x.read)) === fr));
+  const ts = $('#ty-stock'); ts.replaceChildren();
+  if (!stock.length) ts.append(el('tr', {}, Object.assign(el('td', { class: 'empty', text: '没有符合条件的库存' }), { colSpan: 7 })));
+  for (const x of stock) {
+    ts.append(el('tr', {}, el('td', { class: 'nw', text: x.seenAt.slice(5) }), el('td', { text: x.company }),
+      el('td', {}, x.url ? el('a', { href: x.url, target: '_blank', rel: 'noopener', text: x.title }) : x.title),
+      el('td', { class: 'nw', text: x.salary }), el('td', { text: [x.city, x.area].filter(Boolean).join(' ').slice(0, 24) }),
+      el('td', {}, el('span', { class: 'chip ' + (x.band === '主力' ? 'ok' : x.band === '冲刺' ? 'warn' : ''), text: x.band })),
+      el('td', {}, el('span', { class: 'chip ' + (x.read ? 'ok' : ''), text: x.read ? '读过' : '没读' }))));
+  }
+  if (t.stockTotal > t.stock.length) ts.append(el('tr', {}, Object.assign(el('td', { class: 'sub', text: `只显示前 ${t.stock.length} 个，这类一共 ${t.stockTotal} 个` }), { colSpan: 7 })));
+}
+
+function renderStrategy() {
+  const st = DATA && DATA.strategy; if (!st) return;
+  const notes = $('#st-notes'); notes.replaceChildren();
+  if (st.notes.length) { for (const n of st.notes) notes.append(el('li', { text: n })); notes.append(el('li', { text: '注意：这是单个维度的对比，维度之间会互相影响（比如某种写法刚好集中在某类岗位、某个时段），样本多了再看才稳。' })); }
+  else notes.append(el('li', { text: `还下不了结论：每个分组至少要 ${st.minSample} 个样本、差距 20 个百分点以上才算数。现在一共 ${st.total} 个，按每天 20 个算，大约一周后各组样本就够了。` }));
+  $('#st-info').textContent = `共 ${st.total} 条投递，其中 ${st.synced} 条已对上聊天状态。${st.fresh ? '其中 ' + st.fresh + ' 条发出还不到 24 小时，对方可能还没看，这些组的已读率会偏低；自动结论只用发出满 24 小时的。' : ''}已读率、回复率的分母是该组的投递数；灰色的行样本不到 ${st.minSample} 个，只能当参考。`;
+  const grid = $('#st-grid'); grid.replaceChildren();
+  const pct = (a, n) => n ? Math.round(a / n * 100) : 0;
+  const rate = (a, n, thin) => { const w = el('div', { class: 'rate' + (thin ? ' thin' : '') }); const bar = el('i'); bar.style.width = pct(a, n) + '%'; w.append(el('span', { text: `${pct(a, n)}%` }), el('span', { class: 'mini' }, bar)); w.title = `${a} / ${n}`; return w; };
+  for (const d of st.dims) {
+    const tb = el('tbody');
+    for (const r of d.rows) {
+      const thin = r.n < st.minSample;
+      tb.append(el('tr', {}, el('td', { text: r.group }), el('td', { class: 'num', text: r.n }), el('td', { class: 'num' }, rate(r.read, r.n, thin)), el('td', { class: 'num' }, rate(r.replied, r.n, thin)),
+        el('td', { class: 'num', text: r.positive || '—' }), el('td', { class: 'num', text: r.rejected || '—' }), el('td', { class: 'num', text: r.interview || '—' }), el('td', { class: 'num', text: r.offer ? r.offer + (r.offerAvg ? `（均 ${r.offerAvg}K）` : '') : '—' }), el('td', { class: 'num', text: r.avgHi ? r.avgHi + 'K' : '—' })));
+    }
+    const table = el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: '分组' }), el('th', { class: 'num', text: '投递' }), el('th', { class: 'num', text: '已读率' }), el('th', { class: 'num', text: '回复率' }), el('th', { class: 'num', text: '想聊' }), el('th', { class: 'num', text: '婉拒' }), el('th', { class: 'num', text: '面试' }), el('th', { class: 'num', text: 'Offer' }), el('th', { class: 'num', text: '薪资上限均值' }))), tb);
+    grid.append(el('div', { class: 'st-card' }, el('h3', { text: '按' + d.dim }), el('div', { style: 'overflow-x:auto' }, table)));
+  }
+}
+
+// ---------- 待确认 ----------
+let REVIEW = null, rvSig = '';
+const drafts = {}; // jobId -> {idx, text, reason}
+const api = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Touditai': '1' }, body: JSON.stringify(body) }).then((r) => r.json());
+const STLABEL = { pending: '待你确认', approved: '确认发送', skipped: '跳过', sent: '已发送' };
+const STCLS = { pending: 'warn', approved: 'ok', skipped: '', sent: 'ok' };
+let chkTimer = {};
+function runCheck(jid, text, box) {
+  clearTimeout(chkTimer[jid]);
+  chkTimer[jid] = setTimeout(async () => {
+    try { const r = await api('/api/check', { text }); box.className = 'chk ' + (r.issues.length ? 'badc' : 'okc'); box.textContent = r.issues.length ? '提示：' + r.issues.join('；') : '格式检查通过（' + text.replace(/^【[^】]*】应聘[。，,\s]*/, '').length + ' 字）'; } catch (e) {}
+  }, 300);
+}
+function renderReview() {
+  const box = $('#rv-list'); box.replaceChildren();
+  const all = REVIEW ? REVIEW.batches : [];
+  // 显示所有还有“待确认”或“已确认未发”的批次；都处理完了就只显示最近一批
+  let active = all.filter((b) => b.items.some((i) => i.status === 'pending' || i.status === 'approved'));
+  if (!active.length && all.length) active = [all[all.length - 1]];
+  const pendAll = active.reduce((n, b) => n + b.items.filter((i) => i.status === 'pending').length, 0);
+  $('#c-review').textContent = pendAll || '';
+  const btn = $('#rv-submit'); btn.disabled = true; btn.textContent = pendAll ? `还有 ${pendAll} 个没处理` : '都处理完了';
+  if (!active.length) { box.append(el('div', { class: 'empty', text: '现在没有待确认的岗位' })); $('#rv-info').textContent = ''; return; }
+  $('#rv-info').textContent = '每个岗位只决定投或不投，招呼语可以直接改字；一批里全部处理完会自动交给助手按节奏发送。';
+  for (const b of active) {
+    const pend = b.items.filter((i) => i.status === 'pending').length, sent = b.items.filter((i) => i.status === 'sent').length, appr = b.items.filter((i) => i.status === 'approved').length;
+    box.append(el('h2', { text: `批次 ${b.id} · 共 ${b.items.length} 个 · 待确认 ${pend} · 等待发送 ${appr} · 已发送 ${sent}` + (b.submittedAt ? ` · ${b.submittedAt.slice(11, 16)} 已提交` : '') }));
+    if (pend > 1) {
+      const all = el('button', { class: 'btn', text: `这批剩下的 ${pend} 个全投` });
+      all.onclick = async () => {
+        if (!confirm(`这批还没处理的 ${pend} 个岗位全部按当前招呼语投出去？`)) return;
+        for (const it of b.items.filter((i) => i.status === 'pending')) {
+          const d = drafts[it.jobId] || { idx: 0, text: (it.options || [''])[0], reason: '' };
+          const r = await api('/api/review/decide', { batchId: b.id, jobId: it.jobId, action: 'send', text: d.text, chosenIdx: d.idx, reason: d.reason });
+          if (!r.ok) { alert(it.company + '：' + r.error); break; }
+          delete drafts[it.jobId];
+        }
+        loadReview(true);
+      };
+      box.append(el('div', { class: 'btns' }, all));
+    }
+  for (const it of b.items) {
+      if (typeof it.risks === 'string') it.risks = [it.risks];
+      if (typeof it.points === 'string') it.points = [it.points];
+      const jid = it.jobId, dec = it.decision;
+      const left = el('div', {},
+        el('h3', { text: it.company + ' · ' + it.title }),
+        el('div', { class: 'meta' }, [it.salary, it.city, it.dir, it.extra].filter(Boolean).join(' · ') + '  ', it.url ? el('a', { href: it.url, target: '_blank', rel: 'noopener', text: '打开岗位页' }) : ''),
+        el('span', { class: 'chip ' + STCLS[it.status], text: STLABEL[it.status] }),
+        el('h4', { text: 'JD 要点' }), el('ul', {}, ...(it.points || []).map((x) => el('li', { text: x }))),
+        (it.risks || []).length ? el('h4', { text: '要留意' }) : '', el('div', {}, ...(it.risks || []).map((x) => el('span', { class: 'chip warn', text: x }))),
+        it.note ? el('p', { class: 'sub', text: it.note }) : '',
+      it.jd ? el('details', { class: 'jdfull' }, el('summary', { text: '展开完整 JD' }), el('div', { class: 'jd', text: (it.boss ? '联系人：' + it.boss + '\n' : '') + (it.address ? '地址：' + it.address + '\n\n' : '') + it.jd })) : el('p', { class: 'sub', text: '（这个岗位的完整 JD 还没存进来）' }));
+      const right = el('div');
+      if (it.status !== 'pending') {
+        if (dec && dec.action === 'send') right.append(el('h4', { text: '要发的招呼语' + (dec.edited ? '（你改过）' : '') }), el('div', { class: 'final', text: dec.text }));
+        if (dec && dec.reason) right.append(el('h4', { text: '理由' }), el('p', { text: dec.reason }));
+        if (it.status !== 'sent') { const re = el('button', { class: 'btn', text: '撤回重选' }); re.onclick = async () => { await api('/api/review/decide', { batchId: b.id, jobId: jid, action: 'reopen' }); loadReview(true); }; right.append(el('div', { class: 'btns' }, re)); }
+      } else {
+        const d = drafts[jid] || (drafts[jid] = { idx: 0, text: (it.options || [''])[0], reason: '' });
+        const ta = el('textarea', { 'aria-label': '招呼语' }); ta.value = d.text;
+        const chk = el('div', { class: 'chk' });
+        const multi = (it.options || []).length > 1;
+        if (multi) right.append(el('h4', { text: '选一种写法（选中后可在下面改）' }));
+        (multi ? it.options : []).forEach((o, i) => {
+          const r = el('input', { type: 'radio', name: 'opt-' + jid }); r.checked = d.idx === i;
+          r.onchange = () => { d.idx = i; d.text = o; ta.value = o; runCheck(jid, o, chk); };
+          right.append(el('label', { class: 'opt' }, r, el('span', {}, el('span', { class: 'tag', text: '写法 ' + (i + 1) + (it.optionTags && it.optionTags[i] ? ' · ' + it.optionTags[i] : '') }), o)));
+        });
+        ta.oninput = () => { d.text = ta.value; runCheck(jid, ta.value, chk); };
+        const rs = el('input', { type: 'text', placeholder: '不投的原因 / 为什么这样改（可选，帮我学你的选岗偏好）', 'aria-label': '理由' }); rs.value = d.reason; rs.oninput = () => { d.reason = rs.value; };
+        const go = el('button', { class: 'btn primary', text: '投' }), sk = el('button', { class: 'btn', text: '不投' });
+        go.onclick = async () => { const r = await api('/api/review/decide', { batchId: b.id, jobId: jid, action: 'send', text: ta.value, chosenIdx: d.idx, reason: rs.value }); if (!r.ok) return alert(r.error); delete drafts[jid]; loadReview(true); };
+        sk.onclick = async () => { const r = await api('/api/review/decide', { batchId: b.id, jobId: jid, action: 'skip', chosenIdx: d.idx, reason: rs.value }); if (!r.ok) return alert(r.error); delete drafts[jid]; loadReview(true); };
+        right.append(el('h4', { text: multi ? '最终发送内容' : '招呼语（可以改）' }), ta, chk, rs, el('div', { class: 'btns' }, go, sk));
+        runCheck(jid, d.text, chk);
+      }
+      box.append(el('div', { class: 'rv' + (it.status === 'pending' ? '' : ' done') }, left, right));
+    }
+  }
+}
+async function loadReview(force) {
+  try {
+    const r = await fetch('/api/review', { cache: 'no-store' }); const j = await r.json(); const sig = JSON.stringify(j);
+    if (force || sig !== rvSig) {
+      // 正在打字时不刷新，避免把没保存的修改冲掉
+      if (!force && document.activeElement && document.activeElement.closest && document.activeElement.closest('#rv-list')) return;
+      rvSig = sig; REVIEW = j; renderReview();
+    }
+  } catch (e) {}
+}
+// 求职者画像（profile.json）里的城市、薪资档、方向，填进页面上的筛选框
+function applyProfile() {
+  const P = PROF; const S = P.salary || {}; GOAL = Number(P.dailyTarget) || 20;
+  $('#brand-title').textContent = P.title || '投递台'; $('#brand-sub').textContent = (P.platform || '') + ' · 本机数据' + (P.name ? ' · ' + P.name : '');
+  document.title = P.title || '投递台';
+  const fillSel = (sel, opts) => { const keep = sel.value; while (sel.options.length > 1) sel.remove(1); for (const [v, t] of opts) sel.append(el('option', { value: v, text: t })); if ([...sel.options].some((o) => o.value === keep)) sel.value = keep; };
+  fillSel($('#od-city'), (P.cities || []).map((c) => [c, c]));
+  fillSel($('#od-lo'), (S.loBands || []).map((k) => [String(k), `下限 ${k}K 以上`]));
+  const dirs = [...new Set((DATA.applications || []).map((a) => a['方向'] || '未填'))];
+  fillSel($('#f-dir'), dirs.map((d) => [d, d]));
+  $('#ty-min').textContent = S.stockMinHiK ? `薪资上限 ${S.stockMinHiK}K 以上、` : '';
+  const m = S.main || {}; $('#ty-main').textContent = `主力档（下限 ${m.loMin ?? 0}-${m.loMax ?? '∞'}K、上限 ${m.hiMin ?? 0}K 以上）`;
+  $('#ty-stretch').textContent = `冲刺档（下限 ${S.stretchLoMin ?? '—'}K 以上）`;
+}
+async function load() {
+  try {
+    const r = await fetch('/api/data', { cache: 'no-store' });
+    DATA = await r.json(); PROF = DATA.profile || {}; applyProfile(); if (DOCS) renderGreet(); $('#err').hidden = true; render(); renderStrategy(); renderNew(); renderInterviews(); renderSuggest();
+    const ph = $('#phone'); if (DATA.phone && DATA.phone.url) { ph.hidden = false; ph.textContent = '手机访问（要和这台电脑在同一个 Wi-Fi；链接里带口令，不要发给别人；不要在公司网络下用）：' + DATA.phone.url; } else ph.hidden = true;
+  } catch (e) { $('#err').hidden = false; $('#err').textContent = '连不上本机投递台服务。请让助手启动投递台（或在终端运行 python3 -I server.py）后刷新。'; }
+}
+
+// ---------- 每日复盘、简历文档 ----------
+let DOCS = null, RC_DATE = null;
+function mdInline(parent, s) {
+  // 只处理 **加粗** 和 【待确认】标记，其余按纯文字放进去
+  for (const part of s.split(/(\*\*[^*]+\*\*|【待确认[^】]*】)/)) {
+    if (!part) continue;
+    if (part.startsWith('**')) parent.append(el('b', { text: part.slice(2, -2) }));
+    else if (part.startsWith('【待确认')) parent.append(el('mark', { text: part }));
+    else parent.append(document.createTextNode(part.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')));
+  }
+  return parent;
+}
+function mdRender(box, text, firstSection) {
+  box.replaceChildren();
+  let lines = text.split('\n');
+  if (firstSection) {  // 把指定的二级标题那一节挪到最前面
+    const a = lines.findIndex((l) => l.startsWith('## ' + firstSection));
+    if (a >= 0) { let b = lines.findIndex((l, i) => i > a && l.startsWith('## ')); if (b < 0) b = lines.length;
+      const sec = lines.splice(a, b - a); const h = lines.findIndex((l) => l.startsWith('# ')); lines.splice(h + 1, 0, '', ...sec, ''); }
+  }
+  let list = null, table = null, hl = null;
+  const out = () => hl || box;
+  for (const raw of lines) {
+    const l = raw.trimEnd();
+    if (/^\s*\|.*\|\s*$/.test(l)) {
+      const cells = l.trim().slice(1, -1).split('|').map((c) => c.trim());
+      if (cells.every((c) => /^:?-+:?$/.test(c))) continue;
+      if (!table) { table = el('tbody'); const tb = el('table', {}, el('thead', {}, el('tr', {}, ...cells.map((c) => mdInline(el('th'), c)))), table); out().append(el('div', { class: 'scroll' }, tb)); continue; }
+      table.append(el('tr', {}, ...cells.map((c) => mdInline(el('td'), c)))); continue;
+    }
+    table = null;
+    const li = l.match(/^\s*(?:[-*]|(\d+)\.)\s+(.*)$/);
+    if (li) { const tag = li[1] ? 'ol' : 'ul'; if (!list || list.tagName.toLowerCase() !== tag) { list = el(tag); out().append(list); } list.append(mdInline(el('li'), li[2])); continue; }
+    list = null;
+    if (!l.trim()) continue;
+    if (/^---+$/.test(l)) { hl = null; box.append(el('hr')); continue; }
+    const h = l.match(/^(#{1,4})\s+(.*)$/);
+    if (h) { hl = null; const lv = h[1].length; if (lv === 1) { box.append(mdInline(el('h2'), h[2])); continue; }
+      if (lv === 2 && firstSection && h[2].startsWith(firstSection)) { hl = el('div', { class: 'hl' }); box.append(hl); }
+      out().append(mdInline(el(lv === 2 ? 'h3' : 'h4'), h[2])); continue; }
+    out().append(mdInline(el('p'), l));
+  }
+}
+function renderRecap() {
+  if (!DOCS) return; const chips = $('#rc-chips'); chips.replaceChildren();
+  if (!DOCS.daily.length) { $('#rc-body').replaceChildren(el('div', { class: 'empty', text: '还没有每日汇总' })); return; }
+  if (!RC_DATE) RC_DATE = DOCS.daily[0].date;
+  if (!DOCS.daily.some((d) => d.date === RC_DATE)) { $('#rc-body').replaceChildren(el('div', { class: 'empty', text: '这一天没有写文字复盘' })); return; }
+  for (const d of DOCS.daily) { const b = el('button', { class: 'btn' + (d.date === RC_DATE ? ' primary' : ''), role: 'tab', 'aria-selected': String(d.date === RC_DATE), text: d.date.slice(5) }); b.onclick = () => { RC_DATE = d.date; renderRecap(); }; chips.append(b); }
+  mdRender($('#rc-body'), DOCS.daily.find((d) => d.date === RC_DATE).text, '今日复盘');
+}
+// 「简历」「招呼语」「面试」三个板块共用一套文档渲染；docs.json 里 group 为 interview 的放进「面试」，greeting 的放进「招呼语」，其余放「简历」
+const DOC_PANELS = {
+  docs: { pre: 'dc', cnt: '#c-docs', pick: (d) => d.group !== 'interview' && d.group !== 'greeting', cur: null, ed: null },
+  interview: { pre: 'iv', cnt: null, pick: (d) => d.group === 'interview', cur: null, ed: null },
+};
+function renderDocs(force) { for (const k of Object.keys(DOC_PANELS)) renderDocPanel(DOC_PANELS[k], force); renderGreet(); }
+function renderDocPanel(P, force) {
+  if (!DOCS) return; const q$ = (s) => $('#' + P.pre + '-' + s);
+  const list = DOCS.docs.filter(P.pick); const chips = q$('chips'); chips.replaceChildren();
+  const open = list.reduce((n, d) => n + (d.questions || []).filter((q) => !((d.answers || {})[q.id] || {}).text).length, 0);
+  if (P.cnt) $(P.cnt).textContent = open ? open + ' 个待答' : '';
+  if (!list.length) { q$('body').replaceChildren(el('div', { class: 'empty', text: '还没有文档' })); return; }
+  if (!list.some((d) => d.id === P.cur)) P.cur = list[0].id;
+  for (const d of list) { const b = el('button', { class: 'btn' + (d.id === P.cur ? ' primary' : ''), role: 'tab', 'aria-selected': String(d.id === P.cur), text: d.title }); b.onclick = () => { P.cur = d.id; renderDocPanel(P, true); }; chips.append(b); }
+  const d = list.find((x) => x.id === P.cur);
+  q$('info').textContent = [d.status, d.mtime && '文件更新于 ' + d.mtime, d.path].filter(Boolean).join(' · ');
+  const qs = q$('qs'); const typing = qs.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA';
+  if (!typing || force) {
+    qs.replaceChildren(); qs.hidden = !(d.questions || []).length;
+    if (!qs.hidden) qs.append(el('b', { text: '需要你定的 ' + d.questions.length + ' 件事（写完点保存，助手会按你的回答改稿）' }));
+    (d.questions || []).forEach((q, i) => {
+      const a = (d.answers || {})[q.id] || {}; const id = 'qa-' + d.id + '-' + q.id;
+      const ta = el('textarea', { id, placeholder: q.hint || '在这里回答' }); ta.value = a.text || '';
+      const saved = el('span', { class: 'saved', text: a.at ? '已保存 ' + a.at.slice(5) : '' });
+      const btn = el('button', { class: 'btn', text: '保存' });
+      btn.onclick = async () => { btn.disabled = true; const r = await api('/api/docs/answer', { docId: d.id, qid: q.id, text: ta.value.trim() }); btn.disabled = false; if (!r.ok) return alert(r.error || '没保存上'); saved.textContent = '已保存'; ta.blur(); loadDocs(); };
+      qs.append(el('div', { class: 'qa' }, el('label', { for: id, text: (i + 1) + '. ' + q.q }), ta, el('div', { class: 'btns' }, btn, saved)));
+    });
+  }
+  if (d.editable) return renderEditor(P, d, force);
+  if (P.ed && P.ed.dirty) edSave(P.ed);  // 切到别的文档前先把改动存掉
+  P.ed = null; q$('body').className = 'md'; q$('body').style.marginTop = '16px';
+  mdRender(q$('body'), d.text);
+}
+// 在线改文档：停手 1.5 秒自动保存，⌘S 立即保存；文件在别处被改过时不覆盖，让用户选
+function edStats(text) {
+  const secs = []; let cur = null;
+  for (const l of text.split('\n')) { const h = l.match(/^##\s+(.*)$/); if (h) { cur = { name: h[1].trim(), body: '' }; secs.push(cur); } else if (cur) cur.body += l + '\n'; }
+  const count = (t) => { t = t.replace(/\*\*|^\s*(?:[-*]|\d+\.)\s+|^#+\s+/gm, ''); return (t.match(/[一-鿿]/g) || []).length + Math.round((t.match(/[A-Za-z0-9]+/g) || []).length * 1.5); };
+  const fmt = (n) => { const sec = Math.round(n / 230 * 60); return Math.floor(sec / 60) + ' 分 ' + String(sec % 60).padStart(2, '0') + ' 秒'; };
+  return secs.filter((x) => /版/.test(x.name)).map((x) => { const n = count(x.body); return el('span', {}, el('b', { text: x.name }), ' 约 ' + n + ' 字 · 念完约 ' + fmt(n)); });
+}
+// 排好版的文字直接改（contenteditable），保存时转回 Markdown；"看原稿"可切到带 ** 和 # 的原文
+function htmlToMd(root) {
+  const inl = (n, inLi) => {
+    let s = '';
+    for (const c of n.childNodes) {
+      if (c.nodeType === 3) { s += c.nodeValue.replace(/ /g, ' '); continue; }
+      if (c.nodeType !== 1) continue;
+      const t = c.tagName;
+      if (t === 'BR') { s += inLi ? ' ' : '\n'; continue; }
+      const inner = inl(c, inLi);
+      if (t === 'B' || t === 'STRONG') { const m = inner.match(/^(\s*)([\s\S]*?)(\s*)$/); s += m[2] ? m[1] + '**' + m[2] + '**' + m[3] : inner; }
+      else s += inner;
+    }
+    return s;
+  };
+  const out = [];
+  const block = (n) => {
+    if (n.nodeType === 3) { const t = n.nodeValue.trim(); if (t) out.push({ t: 'p', s: t }); return; }
+    if (n.nodeType !== 1) return;
+    const t = n.tagName;
+    if (t === 'H1' || t === 'H2') out.push({ t: 'p', s: '# ' + inl(n).trim() });
+    else if (t === 'H3') out.push({ t: 'p', s: '## ' + inl(n).trim() });
+    else if (t === 'H4' || t === 'H5' || t === 'H6') out.push({ t: 'p', s: '### ' + inl(n).trim() });
+    else if (t === 'UL' || t === 'OL') { let i = 0; for (const li of n.children) { if (li.tagName !== 'LI') continue; const s = inl(li, true).trim(); if (s) out.push({ t: 'li', s: (t === 'OL' ? (++i) + '. ' : '- ') + s }); } out.push({ t: 'end' }); }
+    else if (t === 'HR') out.push({ t: 'p', s: '---' });
+    else if (t === 'TABLE' || n.querySelector && n.matches('div.scroll') ) {
+      const tb = t === 'TABLE' ? n : n.querySelector('table'); if (!tb) return;
+      const rows = [...tb.querySelectorAll('tr')].map((tr) => '| ' + [...tr.children].map((c) => inl(c, true).trim().replace(/\|/g, '｜')).join(' | ') + ' |');
+      if (rows.length) { const k = tb.querySelector('tr').children.length; rows.splice(1, 0, '|' + ' --- |'.repeat(k)); out.push({ t: 'p', s: rows.join('\n') }); }
+    }
+    else if ([...n.children].some((c) => /^(P|DIV|H[1-6]|UL|OL|TABLE|HR)$/.test(c.tagName))) { for (const c of n.childNodes) block(c); }
+    else { for (const para of inl(n).split('\n')) { const s = para.trim(); if (s) out.push({ t: 'p', s }); } }
+  };
+  for (const c of root.childNodes) block(c);
+  let md = '', prev = null;
+  for (const b of out) { if (b.t === 'end') { prev = 'end'; continue; } md += (prev === null ? '' : (prev === 'li' && b.t === 'li') ? '\n' : '\n\n') + b.s; prev = b.t; }
+  return md + '\n';
+}
+const edText = (E) => E.raw ? E.ta.value : htmlToMd(E.ed);
+function edSet(E, text) { E.ta.value = text; mdRender(E.ed, text); E.base = edText(E); E.stats.replaceChildren(...edStats(text)); }
+function renderEditor(P, d, force) {
+  const box = $('#' + P.pre + '-body'); const E0 = P.ed;
+  if (E0 && E0.id === d.id && box.contains(E0.ed)) {  // 定时刷新或再点同一份：有改动或正在保存就不动；文件在别处被改过且这边没改动，就载入新版
+    if (E0.dirty || E0.saving || E0.ver === d.ver) return;
+    E0.ver = d.ver; edSet(E0, d.text); E0.st.textContent = '已载入文件里的新版本 ' + (d.mtime || '').slice(11); return;
+  }
+  if (E0 && E0.dirty) edSave(E0);  // 切走之前先把上一份存掉
+  box.className = ''; box.style.marginTop = '12px';
+  const ed = el('div', { class: 'md ed-live', contenteditable: 'true', spellcheck: 'false', role: 'textbox', 'aria-multiline': 'true', 'aria-label': d.title });
+  const ta = el('textarea', { class: 'ed-raw', 'aria-label': d.title + '（原稿）', spellcheck: 'false', hidden: '' });
+  const st = el('span', { class: 'st', text: '未改动' });
+  const saveBtn = el('button', { class: 'btn primary', text: '保存（⌘S）' });
+  const rawBtn = el('button', { class: 'btn', text: '看原稿' });
+  const stats = el('div', { class: 'ed-stats' });
+  const conflict = el('div', { class: 'ed-conflict', hidden: '' });
+  const E = { id: d.id, ver: d.ver, dirty: false, saving: false, raw: false, timer: null, statTimer: null, ed, ta, st, stats, conflict, saveBtn, base: '' };
+  P.ed = E;
+  const changed = () => { E.dirty = true; st.className = 'st'; st.textContent = '有改动…'; clearTimeout(E.timer); E.timer = setTimeout(() => edSave(E), 1500);
+    clearTimeout(E.statTimer); E.statTimer = setTimeout(() => E.stats.replaceChildren(...edStats(edText(E))), 300); };
+  ed.addEventListener('input', changed); ta.addEventListener('input', changed);
+  ed.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain')); });  // 粘贴只要纯文字，不带外面的格式
+  const keys = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); edSave(E); } };
+  ed.addEventListener('keydown', keys); ta.addEventListener('keydown', keys);
+  saveBtn.onclick = () => edSave(E);
+  rawBtn.onclick = () => { const t = edText(E); E.raw = !E.raw; ta.value = t; if (!E.raw) mdRender(ed, t); ed.hidden = E.raw; ta.hidden = !E.raw; rawBtn.textContent = E.raw ? '回到排版' : '看原稿'; (E.raw ? ta : ed).focus(); };
+  box.replaceChildren(conflict, el('div', { class: 'ed-bar' }, saveBtn, rawBtn, st, stats),
+    el('p', { class: 'sub ed-tip', text: '直接点下面的文字就能改：回车另起一段，⌘B 加粗，停手 1.5 秒自动保存。' }), ed, ta);
+  edSet(E, d.text);
+}
+async function edSave(E, force) {
+  if (!E || E.saving || (!E.dirty && !force)) return;
+  clearTimeout(E.timer); E.saving = true; E.saveBtn.disabled = true; E.st.className = 'st'; E.st.textContent = '保存中…';
+  const text = edText(E);
+  try {
+    const r = await api('/api/docs/save', { docId: E.id, text, ver: E.ver, force: !!force });
+    if (r.ok) {
+      E.ver = r.ver; E.conflict.hidden = true;
+      const doc = DOCS && DOCS.docs.find((x) => x.id === E.id); if (doc) { doc.text = text; doc.ver = r.ver; }
+      if (edText(E) === text) { E.dirty = false; E.st.textContent = '已保存 ' + r.at; } else { E.st.textContent = '有改动…'; E.timer = setTimeout(() => edSave(E), 1500); }
+    } else if (r.conflict) {
+      E.st.className = 'st warn'; E.st.textContent = '没保存：文件在别处被改过';
+      const mine = el('button', { class: 'btn', text: '用我这边的覆盖' }), theirs = el('button', { class: 'btn', text: '放弃我的改动，载入文件里的版本' });
+      mine.onclick = () => { E.ver = r.ver; edSave(E, true); };
+      theirs.onclick = () => { E.ver = r.ver; edSet(E, r.text); E.dirty = false; E.conflict.hidden = true; E.st.className = 'st'; E.st.textContent = '已载入文件里的版本'; };
+      E.conflict.replaceChildren(el('b', { text: '这份文件在你改的时候被别处改过了（可能是助手刚改了它）。' }), el('div', { class: 'tools', style: 'margin-top:8px' }, mine, theirs));
+      E.conflict.hidden = false;
+    } else { E.st.className = 'st warn'; E.st.textContent = '没保存上：' + (r.error || '未知原因'); }
+  } catch (e) { E.st.className = 'st warn'; E.st.textContent = '没保存上：连不上投递台服务'; }
+  E.saving = false; E.saveBtn.disabled = false;
+}
+window.addEventListener('beforeunload', (e) => { if (Object.values(DOC_PANELS).some((P) => P.ed && P.ed.dirty)) { e.preventDefault(); e.returnValue = ''; } });
+async function loadResumes() {
+  try { const r = await (await fetch('/api/resumes', { cache: 'no-store' })).json(); const box = $('#rs-links'); box.replaceChildren();
+    const rank = (f) => /预览/.test(f) ? 0 : 1;
+    for (const x of r.resumes.slice().sort((a, b) => rank(a.file) - rank(b.file))) {
+      const preview = /预览/.test(x.file);
+      const stale = !preview && x.pdf_mtime && x.pdf_mtime < x.mtime;
+      const meta = el('div', { class: 'rs-meta' }, el('span', { text: 'HTML 改于 ' + x.mtime }),
+        preview ? el('span', { text: '还没导出 PDF，定稿后再导' }) : stale ? el('span', { class: 'rs-warn', text: 'PDF ' + x.pdf_mtime + '，比 HTML 旧，要重新导出' }) : el('span', { text: x.pdf_mtime ? 'PDF 导出于 ' + x.pdf_mtime : '还没有 PDF' }));
+      box.append(el('a', { class: 'rs-card', href: '/resume/' + encodeURIComponent(x.file), target: '_blank', rel: 'noopener' },
+        el('div', { class: 'rs-top' }, el('span', { class: 'rs-t', text: x.label }), el('span', { class: 'rs-badge' + (preview ? ' new' : ''), text: preview ? '预览稿' : '在用' })),
+        meta, el('span', { class: 'rs-go', text: '在线改 →' })));
+    }
+  } catch (e) {}
+}
+
+// ================= 2026-11-28 改版：总览 / 每日 / 每周 / 机会 =================
+const NS = 'http://www.w3.org/2000/svg';
+const sv = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); for (const c of kids) e.append(c); return e; };
+const P = (a, n, d = 0) => n ? (a / n * 100).toFixed(d) + '%' : '—';
+let GOAL = 20;  // 每天目标，来自 profile.json 的 dailyTarget
+const TITLES = { home: '总览', review: '待确认', daily: '每日', weekly: '每周', odds: '机会', strategy: '分组明细表', apps: '投递明细', inbox: '待处理消息', types: '岗位分类', pool: '候选池', cards: '搜索结果', skipped: '跳过', docs: '简历', greet: '招呼语', interview: '面试', suggest: '建议栏' };
+const ICONS = { bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z', quote: 'M4 5h16v11h-7l-5 4v-4H4zM8 9h8M8 12h5', home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', check: 'M4 12l5 5L20 6', day: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', week: 'M4 19V9M10 19V5M16 19v-7M22 19H2', target: 'M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4M12 12l8-8M16 4h4v4', table: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v14', send: 'M21 3L3 10l7 3 3 7zM10 13l5-5', msg: 'M4 5h16v11H9l-5 4z', layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', box: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', skip: 'M5 5l8 7-8 7zM17 5v14', doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8' };
+document.querySelectorAll('nav button[data-ic]').forEach((b) => b.prepend(sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, sv('path', { d: ICONS[b.dataset.ic] || '' }))));
+
+function go(tab) {
+  const b = document.querySelector(`nav button[data-tab="${tab}"]`); if (!b) return;
+  document.querySelectorAll('nav button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
+  $('#pg-title').textContent = TITLES[tab] || tab;
+  try { localStorage.setItem('tab', tab); } catch (e) {}
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
+document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
+
+// ---------- 浮层提示 ----------
+const tipEl = el('div', { id: 'tip', role: 'tooltip' }); document.body.append(tipEl);
+function tip(node, title, lines) {
+  const show = (e) => { tipEl.replaceChildren(el('b', { text: title }), (lines || []).filter(Boolean).join('\n')); tipEl.classList.add('on'); move(e); };
+  const move = (e) => { const r = node.getBoundingClientRect(); const x = e && e.clientX != null && e.clientX ? e.clientX : r.left + r.width / 2; const y = e && e.clientY ? e.clientY : r.top;
+    const w = tipEl.offsetWidth, h = tipEl.offsetHeight; tipEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + 14)) + 'px'; tipEl.style.top = Math.max(8, y - h - 12 < 8 ? y + 18 : y - h - 12) + 'px'; };
+  node.addEventListener('mouseenter', show); node.addEventListener('mousemove', move); node.addEventListener('mouseleave', () => tipEl.classList.remove('on'));
+  node.addEventListener('focus', show); node.addEventListener('blur', () => tipEl.classList.remove('on'));
+  return node;
+}
+
+// ---------- 小部件 ----------
+const seen = {};
+function countUp(node, to, fmt = (v) => Math.round(v)) {
+  const key = node.dataset.k; const from = seen[key] ?? 0; seen[key] = to;
+  if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) { node.textContent = fmt(to); return; }
+  const t0 = performance.now(); const step = (t) => { const p = Math.min(1, (t - t0) / 700); const e = 1 - Math.pow(1 - p, 3); node.textContent = fmt(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+}
+function spark(vals, color) {
+  const w = 100, h = 32, max = Math.max(1e-9, ...vals), min = Math.min(...vals, 0); const n = vals.length;
+  const pt = (v, i) => [(n === 1 ? w / 2 : i / (n - 1) * w), h - 3 - (v - min) / (max - min || 1) * (h - 8)];
+  const pts = vals.map(pt); const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const s = sv('svg', { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+    sv('path', { d: d + ` L ${w} ${h} L 0 ${h} Z`, fill: color, opacity: '.12' }),
+    sv('path', { d, fill: 'none', stroke: color, 'stroke-width': '2', 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  return el('div', { class: 'spark' }, s);
+}
+function delta(cur, prev, unit = '', digits = 0, goodUp = true) {
+  if (cur == null || prev == null) return el('span', { class: 'delta', text: '' });
+  const d = cur - prev; if (Math.abs(d) < Math.pow(10, -digits) / 2) return el('span', { class: 'delta', text: '持平' });
+  const up = d > 0; return el('span', { class: 'delta ' + (up === goodUp ? 'up' : 'down'), text: `${up ? '▲' : '▼'} ${Math.abs(d).toFixed(digits)}${unit}` });
+}
+// 横向条：rows = [{label, segs:[{v,c,name}], total, max, value(节点或文字), thin, tipTitle, tipLines, base}]
+function hbars(box, rows, max) {
+  box.replaceChildren();
+  if (!rows.length) { box.append(el('div', { class: 'empty', style: 'grid-column:1/-1', text: '没有数据' })); return; }
+  max = max || Math.max(1, ...rows.map((r) => r.segs.reduce((s, x) => s + x.v, 0)));
+  for (const r of rows) {
+    const trk = el('div', { class: 'trk' }); const m = r.max || max; if (r.small) trk.style.height = '8px';
+    for (const s of r.segs) { if (!s.v) continue; const i = el('i'); i.style.width = (s.v / m * 100) + '%'; i.style.background = s.c; trk.append(i); }
+    if (r.base != null) { const b = el('span', { class: 'base' }); b.style.left = (r.base / m * 100) + '%'; trk.append(b); }
+    const val = el('span', { class: 'val' + (r.thin ? ' thin' : '') }); val.append(r.value instanceof Node ? r.value : document.createTextNode(r.value ?? ''));
+    const lbl = el('span', { class: 'lbl' + (r.thin ? ' thin' : ''), text: r.label, tabindex: '0' });
+    for (const n of [lbl, trk]) tip(n, r.tipTitle || r.label, r.tipLines);
+    box.append(lbl, trk, val);
+  }
+}
+const aggLine = (a) => [`发出 ${a.n} 个`, `已读 ${a.read}（${P(a.read, a.n)}）`, `有回应 ${a.replied}`, `想聊/要简历 ${a.positive}`, `回绝 ${a.rejected}`];
+const SEG = { pos: ['想聊/要简历', 'var(--s3)'], rep: ['其他回应', 'var(--s2)'], read: ['已读未回', 'var(--s1)'], un: ['未读', 'var(--s0)'], rej: ['回绝', 'var(--rej)'] };
+const split = (a) => { const pos = Math.max(0, a.positive), rej = a.rejected, rep = Math.max(0, a.replied - a.positive - a.rejected), rd = Math.max(0, a.read - Math.max(a.replied, a.positive + a.rejected)), un = Math.max(0, a.n - a.read); return { pos, rep, read: rd, rej, un }; };
+const legend = (box, keys) => box.replaceChildren(...keys.map((k) => { const s = el('span'); const i = el('i'); i.style.background = SEG[k][1]; s.append(i, SEG[k][0]); return s; }));
+function aggBars(box, obj, order) {
+  const keys = order ? order.filter((k) => obj[k]) : Object.keys(obj);
+  hbars(box, keys.map((k) => { const a = obj[k], s = split(a);
+    return { label: k, segs: ['pos', 'rep', 'rej', 'read', 'un'].map((x) => ({ v: s[x], c: SEG[x][1] })), tipLines: aggLine(a),
+      value: (() => { const v = el('span'); v.append(el('b', { text: a.n }), ` 个 · 读 ${P(a.read, a.n)}` + (a.positive ? ` · 想聊 ${a.positive}` : '')); return v; })() }; }));
+}
+function leadRow(dt, co, title, text, chipText, chipCls, onClick) {
+  const r = el('div', { class: 'ld', tabindex: '0', role: 'button' }, el('span', { class: 'dt', text: dt }), el('span', { class: 'co', text: co + (title ? ' · ' + title : '') }), el('span', { class: 'chip ' + (chipCls || ''), text: chipText }), el('span', { class: 'tx', text: text || '' }));
+  if (onClick) { r.onclick = onClick; r.onkeydown = (e) => { if (e.key === 'Enter') onClick(); }; }
+  return r;
+}
+const openApp = (company) => { $('#f-q').value = company; $('#f-dir').value = ''; $('#f-st').value = ''; render(); go('apps'); };
+const OC = { '想聊/要简历': 'ok', '回绝': 'bad', '客套/其他回复': 'warn' };
+
+// ---------- 总览 ----------
+function renderHome() {
+  const I = DATA.insights; if (!I) return;
+  const D = I.daily, last = D[D.length - 1], T = I.total, W = I.weekly, w1 = W[W.length - 1], w0 = W[W.length - 2];
+  const today = new Date().toISOString().slice(0, 10);
+  const hero = $('#hm-hero'); hero.replaceChildren();
+  const C = 2 * Math.PI * 46, ratio = Math.min(1, last.n / GOAL);
+  const ring = el('div', { class: 'ring' }, sv('svg', { viewBox: '0 0 108 108' }, sv('circle', { class: 'bgc', cx: 54, cy: 54, r: 46 }), sv('circle', { class: 'fgc', cx: 54, cy: 54, r: 46, 'stroke-dasharray': C, 'stroke-dashoffset': C })),
+    el('div', { class: 'mid' }, el('div', {}, el('b', { 'data-k': 'ring', text: '0' }), el('span', { text: `目标 ${GOAL}` }))));
+  requestAnimationFrame(() => requestAnimationFrame(() => ring.querySelector('.fgc').setAttribute('stroke-dashoffset', C * (1 - ratio))));
+  const hp = el('p'); hp.append('最近一个发送日 ', el('b', { text: last.date.slice(5) + ' ' + last.weekday }), '，发出 ', el('b', { text: last.n }), ' 个', last.n >= GOAL ? '，达标。' : `，差 ${GOAL - last.n} 个。`, ' 到现在已读 ', el('b', { text: last.read }), '，想聊/要简历 ', el('b', { text: last.positive }), '，回绝 ', el('b', { text: last.rejected }), '。', last.mature ? '' : ' 发出还不满 24 小时，数字还会涨。');
+  hero.append(el('div', { class: 'card hero' }, ring, el('div', {}, el('h3', { text: last.date === today ? '今天的进度' : '最近一天的进度' }), hp)));
+  countUp(ring.querySelector('b'), last.n);
+  const rate = (a, k, n) => a && a[n] ? a[k] / a[n] * 100 : null;
+  const kpis = [
+    { k: 'total', l: '累计发出', v: T.n, fmt: (v) => Math.round(v), s: `${D.length} 个发送日 · 这周日均 ${w1.perDay}`, sp: D.map((d) => d.n), c: 'var(--accent)', d: w0 ? delta(w1.perDay, w0.perDay, ' 个/天', 1) : null },
+    { k: 'read', l: '已读率', v: I.base.read, fmt: (v) => v.toFixed(1), unit: '%', s: `满 24 小时的 ${I.base.n} 个里 ${I.base.nRead} 个已读`, sp: D.filter((d) => d.nMature).map((d) => d.readMature / d.nMature * 100), c: 'var(--accent)', d: w0 ? delta(rate(w1, 'readMature', 'nMature'), rate(w0, 'readMature', 'nMature'), ' 个点', 1) : null },
+    { k: 'rep', l: '有回应', v: T.replied, fmt: (v) => Math.round(v), unit: '个', s: `占发出的 ${P(T.replied, T.n, 1)} · 其中回绝 ${T.rejected}`, sp: D.map((d) => d.replied), c: 'var(--accent)', d: w0 ? delta(rate(w1, 'replied', 'n'), rate(w0, 'replied', 'n'), ' 个点', 1) : null },
+    { k: 'pos', l: '想聊 / 要简历', v: T.positive, fmt: (v) => Math.round(v), unit: '个', s: `占发出的 ${P(T.positive, T.n, 1)} · 占已读的 ${P(T.positive, T.read, 1)}`, sp: D.map((d) => d.positive), c: 'var(--aqua)', d: w0 ? delta(w1.positive, w0.positive, ' 个', 0) : null },
+  ];
+  for (const k of kpis) {
+    const n = el('span', { class: 'n' }); const num = el('span', { 'data-k': k.k }); n.append(num, k.unit ? el('small', { text: k.unit }) : '');
+    const sub = el('span', { class: 's', text: k.s });
+    const card = el('div', { class: 'card kpi' }, el('span', { class: 'l', text: k.l }), n, sub, k.d ? el('span', { class: 's' }, '比上周 ', k.d) : '', k.sp.length > 1 ? spark(k.sp, k.c) : '');
+    hero.append(card); countUp(num, k.v, k.fmt);
+  }
+  // 每日柱
+  legend($('#hm-lg'), ['pos', 'rep', 'rej', 'read', 'un']);
+  const cols = $('#hm-cols'), cx = $('#hm-colx'); cols.replaceChildren(); cx.replaceChildren();
+  const max = Math.max(GOAL, ...D.map((d) => d.n)) * 1.08;
+  const goal = el('div', { class: 'goal' }, el('span', { text: `目标 ${GOAL}` })); goal.style.bottom = (GOAL / max * 100) + '%'; cols.append(goal);
+  for (const d of D) {
+    const s = split(d); const stack = el('div', { class: 'stack' }); stack.style.height = (d.n / max * 100) + '%';
+    for (const k of ['pos', 'rep', 'rej', 'read', 'un']) { if (!s[k]) continue; const i = el('i'); i.style.flex = s[k] + ' 0 0'; i.style.background = SEG[k][1]; stack.append(i); }
+    const col = el('div', { class: 'col', tabindex: '0', role: 'button', 'aria-label': d.date }, el('span', { class: 'v', text: d.n }), stack);
+    tip(col, d.date.slice(5) + ' ' + d.weekday, [...aggLine(d), d.mature ? '' : '发出不满 24 小时，还会变']);
+    const open = () => { DY = d.date; renderDaily(); go('daily'); }; col.onclick = open; col.onkeydown = (e) => { if (e.key === 'Enter') open(); };
+    cols.append(col); cx.append(el('span', { text: d.date.slice(5) }));
+  }
+  // 漏斗
+  const fn = $('#hm-funnel'); fn.replaceChildren();
+  const steps = [['发出', T.n, 'var(--s0)'], ['已读', T.read, 'var(--s1)'], ['有回应', T.replied, 'var(--s2)'], ['想聊/要简历', T.positive, 'var(--s3)']];
+  steps.forEach(([k, v, c], i) => { const bar = el('span', { class: 'bar' }); bar.style.width = Math.max(1.5, v / T.n * 100) + '%'; bar.style.background = c; bar.style.animationDelay = i * 80 + 'ms';
+    const num = el('span', { class: 'num' }, el('b', { text: v }), i ? `上一步的 ${P(v, steps[i - 1][1])}` : '全部');
+    fn.append(tip(el('div', { class: 'st', tabindex: '0' }, el('span', { class: 'k', text: k }), el('div', {}, bar), num), k, [`${v} 个，占发出的 ${P(v, T.n, 1)}`])); });
+  $('#hm-funnel-note').textContent = `另有 ${T.rejected} 个明确回绝。卡在“已读之后没下文”：${T.read} 个已读里只有 ${T.replied} 个有回应。`;
+  // 发现
+  const gd = $('#hm-good'); gd.replaceChildren();
+  for (const g of I.good.slice(0, 4)) gd.append(el('div', { class: 'it' }, el('span', { class: 't' }, el('small', { text: g.dim }), g.value), el('span', { class: 'r', text: `想聊 ${g.pos} / ${g.n}` }), el('span', { class: 'd', text: `已读率 ${g.readRate}%（平均 ${I.base.read}%） · 想聊率 ${g.posRate}%（平均 ${I.base.pos}%）` })));
+  if (I.bad[0]) gd.append(el('div', { class: 'it', style: 'border-left-color:var(--rej)' }, el('span', { class: 't' }, el('small', { text: '少投：' + I.bad[0].dim }), I.bad[0].value), el('span', { class: 'r', text: `想聊 ${I.bad[0].pos} / ${I.bad[0].n}` }), el('span', { class: 'd', text: `已读率 ${I.bad[0].readRate}% · 想聊率 ${I.bad[0].posRate}%` })));
+  // 库存
+  const rk = $('#hm-rank'); rk.replaceChildren();
+  const top = I.rank.filter((r) => r.readJD).slice(0, 7);
+  if (!top.length) rk.append(el('div', { class: 'empty', text: '库存里没有读过 JD 的岗位' }));
+  for (const r of top) rk.append(leadRow(String(r.score), r.company, r.title, `${r.salary} · ${r.city} · ${r.up.join('，') || '没有明显加分项'}`, `预计想聊 ${r.p}%`, 'info', () => r.url && window.open(r.url, '_blank', 'noopener')));
+  // 动静
+  const ld = $('#hm-leads'); ld.replaceChildren();
+  const leads = []; for (const d of D) for (const l of d.leads) leads.push({ ...l, date: d.date });
+  leads.reverse();
+  if (!leads.length) ld.append(el('div', { class: 'empty', text: '还没有回应' }));
+  for (const l of leads.slice(0, 7)) ld.append(leadRow(l.date.slice(5), l.company, '', l.text || l.title, l.outcome, OC[l.outcome] || 'ok', () => openApp(l.company)));
+  $('#sync').textContent = `聊天列表同步于 ${DATA.chatsAt ? DATA.chatsAt.slice(5, 16) : '尚未同步'} · 页面刷新于 ${DATA.generatedAt.slice(11, 16)}`;
+}
+
+// ---------- 每日 ----------
+let DY = null;
+function lineChart(points, color, fmt, selIdx) {
+  if (!points.length) return el('div', { class: 'empty', text: '还没有数据' });
+  const w = 300, h = 110, pad = 10; const vals = points.map((p) => p.v); const max = Math.max(...vals, 1e-9) * 1.15, n = points.length;
+  const X = (i) => n === 1 ? w / 2 : pad + i / (n - 1) * (w - 2 * pad), Y = (v) => h - 8 - v / max * (h - 22);
+  const s = sv('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img' });
+  for (const g of [0, .5, 1]) s.append(sv('line', { x1: 0, x2: w, y1: Y(max / 1.15 * g), y2: Y(max / 1.15 * g), stroke: 'var(--line)', 'stroke-width': 1 }));
+  s.append(sv('path', { d: points.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.v).toFixed(1)).join(' '), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  points.forEach((p, i) => { const on = i === selIdx; const c = sv('circle', { cx: X(i), cy: Y(p.v), r: on ? 6 : 4, fill: on ? color : 'var(--panel)', stroke: color, 'stroke-width': 2, tabindex: '0' });
+    const hit = sv('circle', { cx: X(i), cy: Y(p.v), r: 14, fill: 'transparent' }); for (const t of [c, hit]) { tip(t, p.label, [fmt(p.v), p.extra]); if (p.onClick) t.addEventListener('click', p.onClick); } s.append(c, hit); });
+  const last = points[selIdx != null && selIdx >= 0 ? selIdx : n - 1];
+  return el('div', { class: 'lc' }, s, el('div', { class: 'ax' }, el('span', { text: points[0].label }), el('span', { text: `${last.label}：${fmt(last.v)}` }), el('span', { text: points[n - 1].label })));
+}
+function renderDaily() {
+  const I = DATA.insights; if (!I) return; const D = I.daily;
+  if (!D.some((d) => d.date === DY)) DY = D[D.length - 1].date;
+  const idx = D.findIndex((d) => d.date === DY), d = D[idx], prev = D[idx - 1];
+  const seg = $('#dy-dates'); seg.replaceChildren();
+  for (const x of D) { const b = el('button', { 'aria-pressed': String(x.date === DY), text: x.date.slice(5) + ' ' + x.weekday }); if (x.positive) b.append(el('span', { class: 'dot', title: '有想聊/要简历的' })); b.onclick = () => { DY = x.date; renderDaily(); }; seg.append(b); }
+  const fr = $('#dy-fresh'); fr.hidden = d.mature; fr.textContent = '这天的投递发出还不满 24 小时，已读和回应的数字还会涨，先别拿来和前几天比。';
+  const cmp = (cur, pv, unit, dg, up = true) => prev ? (() => { const s = el('span', { class: 's' }, '比前一天 ', delta(cur, pv, unit, dg, up)); return s; })() : el('span', { class: 's', text: '第一天' });
+  const tiles = [
+    ['发出', d.n, d.n >= GOAL ? `达到 ${GOAL} 的目标` : `目标 ${GOAL}，差 ${GOAL - d.n}`, cmp(d.n, prev && prev.n, ' 个', 0)],
+    ['已读', d.read, `已读率 ${P(d.read, d.n)}`, cmp(d.n ? d.read / d.n * 100 : 0, prev && prev.read / prev.n * 100, ' 个点', 0)],
+    ['有回应', d.replied, `占 ${P(d.replied, d.n, 1)}`, cmp(d.replied, prev && prev.replied, ' 个', 0)],
+    ['想聊 / 要简历', d.positive, `占 ${P(d.positive, d.n, 1)}`, cmp(d.positive, prev && prev.positive, ' 个', 0)],
+    ['回绝', d.rejected, `占 ${P(d.rejected, d.n, 1)}`, cmp(d.rejected, prev && prev.rejected, ' 个', 0, false)],
+    ['平均薪资下限', (d.avgLo ?? '—') + 'K', `上限平均 ${d.avgHi ?? '—'}K · 冲刺 ${d.sprint} · 猎头 ${d.hh}`, cmp(d.avgLo, prev && prev.avgLo, 'K', 1)],
+    ['发送时间', d.first ? `${d.first}` : '—', d.last ? `到 ${d.last} 发完` : '', el('span', { class: 's', text: `这批岗位预计想聊率 ${d.avgP}%` })],
+  ];
+  $('#dy-tiles').replaceChildren(...tiles.map(([l, n, s, extra]) => el('div', { class: 'tile' }, el('span', { class: 'l', text: l }), el('span', { class: 'n', text: n }), el('span', { class: 's', text: s }), extra)));
+  const hrs = $('#dy-hours'), hx = $('#dy-hoursx'); hrs.replaceChildren(); hx.replaceChildren();
+  const hmax = Math.max(1, ...d.hours.map((h) => h.n));
+  for (const h of d.hours) { const st = el('div', { class: 'stack' }); st.style.height = (h.n / hmax * 88) + '%'; if (h.n) { const i = el('i'); i.style.flex = '1'; i.style.background = (h.h === 12 || h.h === 13) ? 'var(--orange)' : 'var(--s2)'; st.append(i); }
+    hrs.append(tip(el('div', { class: 'col', tabindex: '0', style: 'cursor:default' }, el('span', { class: 'v', text: h.n || '' }), st), `${h.h}:00 - ${h.h + 1}:00`, [`发出 ${h.n} 个`, (h.h === 12 || h.h === 13) && h.n ? '午休时段，按规矩不该发' : ''])); hx.append(el('span', { text: h.h + '点' })); }
+  legend($('#dy-lg'), ['pos', 'rep', 'rej', 'read', 'un']);
+  aggBars($('#dy-cat'), d.byCat); aggBars($('#dy-tpl'), d.byTpl); aggBars($('#dy-lo'), d.byLo); aggBars($('#dy-city'), d.byCity);
+  const ld = $('#dy-leads'); ld.replaceChildren();
+  if (!d.leads.length) ld.append(el('div', { class: 'empty', text: d.mature ? '这天发的还没有人明确回应' : '还没有回应，再等等' }));
+  for (const l of d.leads) ld.append(leadRow(l.salary, l.company, l.title, l.text, l.outcome, OC[l.outcome] || 'ok', () => openApp(l.company)));
+  const tr = $('#dy-trend'); tr.replaceChildren();
+  const mk = (title, pts, color, fmt) => el('div', {}, el('div', { class: 'sub', text: title, style: 'margin-bottom:4px' }), lineChart(pts, color, fmt, pts.findIndex((p) => p.date === DY)));
+  const click = (x) => () => { DY = x.date; renderDaily(); };
+  tr.append(mk('每天发出数', D.map((x) => ({ date: x.date, label: x.date.slice(5), v: x.n, onClick: click(x) })), 'var(--accent)', (v) => v + ' 个'),
+    mk('已读率', D.filter((x) => x.nMature).map((x) => ({ date: x.date, label: x.date.slice(5), v: x.readMature / x.nMature * 100, extra: `${x.readMature} / ${x.nMature}`, onClick: click(x) })), 'var(--accent)', (v) => v.toFixed(0) + '%'),
+    mk('想聊/要简历 个数', D.map((x) => ({ date: x.date, label: x.date.slice(5), v: x.positive, extra: `发出 ${x.n} 个`, onClick: click(x) })), 'var(--aqua)', (v) => v + ' 个'));
+  RC_DATE = DY; if (typeof renderRecap === 'function') renderRecap();
+}
+
+// ---------- 每周 ----------
+const CATC = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#8a94a3'];
+function shareBars(box, lgBox, weeks, field, order) {
+  const keys = order.filter((k) => weeks.some((w) => w[field][k]));
+  lgBox.replaceChildren(...keys.map((k, i) => { const s = el('span'); const ic = el('i'); ic.style.background = CATC[order.indexOf(k) % CATC.length]; s.append(ic, k); return s; }));
+  hbars(box, weeks.map((w) => ({ label: w.label, max: w.n, segs: keys.map((k) => ({ v: (w[field][k] || { n: 0 }).n, c: CATC[order.indexOf(k) % CATC.length] })),
+    tipLines: keys.map((k) => `${k}：${(w[field][k] || { n: 0 }).n} 个（${P((w[field][k] || { n: 0 }).n, w.n)}）`), value: `${w.n} 个` })), null);
+}
+function renderWeekly() {
+  const I = DATA.insights; if (!I) return; const W = I.weekly; const cur = W[W.length - 1], prev = W[W.length - 2];
+  const rr = (w) => w.nMature ? w.readMature / w.nMature * 100 : null;
+  const take = $('#wk-take'); take.replaceChildren();
+  const li = (...parts) => { const l = el('li'); l.append(...parts); take.append(l); };
+  if (prev) {
+    li('量：这周（', cur.label, '）发了 ', el('b', { text: cur.n }), ` 个，${cur.days} 个发送日，日均 `, el('b', { text: cur.perDay }), `；上周 ${prev.n} 个，日均 ${prev.perDay}。`);
+    li('已读率：这周 ', el('b', { text: (rr(cur) ?? 0).toFixed(0) + '%' }), `（只算满 24 小时的 ${cur.nMature} 个），上周 ${(rr(prev) ?? 0).toFixed(0)}%。`, Math.abs(rr(cur) - rr(prev)) < 6 ? '加量之后已读率没掉。' : rr(cur) > rr(prev) ? '比上周高。' : '比上周低，留意是不是补位岗多了。');
+    li('想聊/要简历：这周 ', el('b', { text: cur.positive }), ` 个（占发出 ${P(cur.positive, cur.n, 1)}），上周 ${prev.positive} 个（${P(prev.positive, prev.n, 1)}）。回绝 ${cur.rejected} 个，上周 ${prev.rejected} 个。`);
+    li(`薪资：这周平均下限 ${cur.avgLo}K，上周 ${prev.avgLo}K；冲刺岗 ${cur.sprint} 个，猎头岗 ${cur.hh} 个（上周 ${prev.sprint} / ${prev.hh}）。`);
+    const best = Object.entries(cur.byCat).filter(([, a]) => a.n >= 8).sort((a, b) => b[1].positive / b[1].n - a[1].positive / a[1].n)[0];
+    if (best && best[1].positive) li('这周回应最好的类型：', el('b', { text: best[0] }), `，${best[1].n} 个里 ${best[1].positive} 个想聊/要简历，已读率 ${P(best[1].read, best[1].n)}。`);
+  } else li('只有一周的数据，下周才有对比。');
+  const box = $('#wk-cards'); box.replaceChildren();
+  for (const w of [...W].reverse()) { const p = W[W.indexOf(w) - 1];
+    const num = (l, v, d) => el('div', {}, el('span', { class: 'l', text: l }), el('span', { class: 'n', text: v }), d || el('span', { class: 'delta', text: '' }));
+    box.append(el('div', { class: 'card wk' }, el('div', { class: 'hd' }, el('b', { text: w.label }), el('span', { class: 'sub', text: `${w.days} 个发送日` + (w === cur ? ' · 最近一周' : '') })),
+      el('div', { class: 'nums' }, num('发出', w.n, p && delta(w.n, p.n, ' 个')), num('日均', w.perDay, p && delta(w.perDay, p.perDay, '', 1)), num('已读率', (rr(w) ?? 0).toFixed(0) + '%', p && delta(rr(w), rr(p), ' 个点', 0)),
+        num('有回应', w.replied, p && delta(w.replied, p.replied, ' 个')), num('想聊/要简历', w.positive, p && delta(w.positive, p.positive, ' 个')), num('回绝', w.rejected, p && delta(w.rejected, p.rejected, ' 个', 0, false)))));
+  }
+  const cats = PROF.cats || [];
+  shareBars($('#wk-cat'), $('#wk-cat-lg'), W, 'byCat', cats);
+  shareBars($('#wk-lo'), $('#wk-lo-lg'), W, 'byLo', PROF.loLabels || []);
+  $('#wk-th').replaceChildren(el('tr', {}, el('th', { text: '岗位类型' }), ...W.flatMap((w) => [el('th', { text: w.label + ' 发出' }), el('th', { text: '已读率' }), el('th', { text: '想聊' }), el('th', { text: '回绝' })])));
+  const tb = $('#wk-tb'); tb.replaceChildren();
+  for (const c of cats) { if (!W.some((w) => w.byCat[c])) continue;
+    tb.append(el('tr', {}, el('td', { text: c }), ...W.flatMap((w) => { const a = w.byCat[c]; return a ? [el('td', { class: 'nw', text: a.n }), el('td', { class: 'nw', text: P(a.read, a.n) }), el('td', { class: 'nw', text: a.positive || '—' }), el('td', { class: 'nw', text: a.rejected || '—' })] : [el('td', { text: '—' }), el('td'), el('td'), el('td')]; }))); }
+  const ld = $('#wk-leads'); ld.replaceChildren();
+  for (const w of [...W].reverse()) for (const l of [...w.leads].reverse()) ld.append(leadRow(l.date.slice(5), l.company, l.title, l.salary, l.outcome, OC[l.outcome] || 'ok', () => openApp(l.company)));
+  if (!ld.children.length) ld.append(el('div', { class: 'empty', text: '还没有' }));
+}
+
+// ---------- 机会 ----------
+let OD_DIM = 'size', OD_MORE = 60;
+function renderOdds() {
+  const I = DATA.insights; if (!I) return; const B = I.base;
+  const dim = (k) => I.dims.find((d) => d.dim === k) || { rows: [] };
+  const row = (k, v) => dim(k).rows.find((r) => r.value === v) || { nMature: 0, posMature: 0, readRate: 0, posRate: 0 };
+  const take = $('#od-take'); take.replaceChildren(); const li = (...p) => { const l = el('li'); l.append(...p); take.append(l); };
+  const small = ['100 人以下', '100-499 人'].map((v) => row('size', v)), big = ['500-999 人', '1000-9999 人', '1 万人以上'].map((v) => row('size', v));
+  const sum = (a, f) => a.reduce((s, r) => s + (r[f] || 0), 0);
+  if (B.n < 60) li(el('b', { text: `样本还少（满 24 小时的只有 ${B.n} 个）。` }), ' 下面只是描述，先别下结论；投满两三周再看哪些规律站得住。');
+  li(el('b', { text: '公司规模：' }), `500 人以下 ${sum(small, 'nMature')} 个里 ${sum(small, 'posMature')} 个想聊/要简历（${P(sum(small, 'posMature'), sum(small, 'nMature'), 1)}）；500 人以上 ${sum(big, 'nMature')} 个里 ${sum(big, 'posMature')} 个（${P(sum(big, 'posMature'), sum(big, 'nMature'), 1)}）。`);
+  const act = row('activity', '刚刚活跃/在线'), cold = ['今天到 3 天内', '3 天以上没上线'].map((v) => row('activity', v));
+  li(el('b', { text: '联系人活跃度：' }), `“刚刚活跃/在线”的 ${act.nMature} 个，已读率 ${act.readRate ?? 0}%、想聊 ${act.posMature}；不在线的 ${sum(cold, 'nMature')} 个，已读 ${sum(cold, 'readMature')}、想聊 ${sum(cold, 'posMature')}。`);
+  const sen = row('senior', '带高级/资深/专家/负责人'), hh = row('hh', '猎头岗');
+  li(el('b', { text: '高级岗和猎头岗：' }), `岗位名带“高级/资深/专家/负责人”的 ${sen.nMature} 个想聊 ${sen.posMature}；猎头岗 ${hh.nMature} 个想聊 ${hh.posMature}、已读率 ${hh.readRate ?? 0}%。`);
+  const cats = dim('cat').rows.filter((r) => !r.thin).sort((a, b) => b.posRate - a.posRate);
+  if (cats.length) li(el('b', { text: '类型上 ' + cats[0].value + ' 回应最好。' }), ' ' + cats.slice(0, 3).map((c) => `${c.value} 想聊率 ${c.posRate}%、已读率 ${c.readRate}%`).join('；') + '。');
+  const st = row('stage', '天使-A 轮'), st2 = row('stage', '已上市'); if (st.nMature) li(`融资阶段：天使到 A 轮的公司 ${st.nMature} 个里 ${st.posMature} 个想聊（${st.posRate}%）；已上市的 ${st2.nMature} 个里 ${st2.posMature} 个。`);
+  $('#od-base').textContent = `口径：只算发出满 24 小时的 ${B.n} 个投递，已读率 ${B.read}%，想聊/要简历 ${Math.round(B.pos * B.n / 100)} 个（${B.pos}%）。想聊的样本少时，上面的结论只是方向，每多投一周会更稳。`;
+  const fill = (box, arr) => { box.replaceChildren(); if (!arr.length) box.append(el('div', { class: 'empty', text: '样本还不够' }));
+    for (const g of arr) box.append(tip(el('div', { class: 'it', tabindex: '0' }, el('span', { class: 't' }, el('small', { text: g.dim }), g.value), el('span', { class: 'r', text: `想聊 ${g.pos} / ${g.n}` }), el('span', { class: 'd', text: `已读率 ${g.readRate}%（平均 ${B.read}%） · 想聊率 ${g.posRate}%（平均 ${B.pos}%）` })), `${g.dim}：${g.value}`, [`样本 ${g.n} 个（满 24 小时）`, `已读率 ${g.readRate}%`, `想聊/要简历 ${g.pos} 个，${g.posRate}%`])); };
+  fill($('#od-good'), I.good.slice(0, 6)); fill($('#od-bad'), I.bad.slice(0, 6));
+  // 热力格
+  const hm = $('#od-hm'); hm.replaceChildren(); hm.style.gridTemplateColumns = `minmax(96px, max-content) repeat(${I.matrix.cols.length}, minmax(84px, 1fr))`;
+  hm.append(el('div', { class: 'hd' }), ...I.matrix.cols.map((c) => el('div', { class: 'hd', text: '下限 ' + c })));
+  for (const r of I.matrix.rows) { hm.append(el('div', { class: 'hd', text: r.cat }));
+    r.cells.forEach((c, i) => { if (c.nMature < 3) { hm.append(tip(el('div', { class: 'cell empty', tabindex: '0' }, el('span', { text: c.n ? `${c.n} 个，太少` : '没投过' })), `${r.cat} · 下限 ${I.matrix.cols[i]}`, aggLine(c))); return; }
+      const rate = c.readMature / c.nMature; const cell = el('div', { class: 'cell', tabindex: '0' }, el('b', { text: Math.round(rate * 100) + '%' }), el('span', {}, `${c.nMature} 个`, c.positive ? el('span', { class: 'star', text: ' ' + '★'.repeat(Math.min(c.positive, 4)) }) : ''));
+      const mix = Math.round(12 + rate * 70); cell.style.background = `color-mix(in srgb, var(--accent) ${mix}%, var(--panel))`; cell.style.color = mix > 62 ? '#fff' : 'var(--fg)';
+      if (mix > 62 && c.positive) cell.querySelector('.star').style.color = '#fff';
+      hm.append(tip(cell, `${r.cat} · 下限 ${I.matrix.cols[i]}`, [...aggLine(c), `已读率（满 24 小时）${Math.round(rate * 100)}%`])); }); }
+  // 维度
+  const seg = $('#od-dims'); seg.replaceChildren();
+  for (const d of I.dims) { const b = el('button', { 'aria-pressed': String(d.dim === OD_DIM), text: d.name }); b.onclick = () => { OD_DIM = d.dim; renderOdds(); }; seg.append(b); }
+  const dd0 = dim(OD_DIM);
+  const ORD = { size: ['100 人以下', '100-499 人', '500-999 人', '1000-9999 人', '1 万人以上'], lo: PROF.loLabels || [], hi: PROF.hiLabels || [], exp: ['在校/应届', '经验不限', '1-3年', '3-5年', '5-10年', '10年以上'],
+    activity: ['刚刚活跃/在线', '今天到 3 天内', '3 天以上没上线'], weekday: ['周一', '周二', '周三', '周四', '周五'], slot: ['上午 9-12 点', '午间 12-14 点', '14-15 点', '15-16 点', '16-17 点', '17 点以后'], stage: ['未融资/不需要融资', '天使-A 轮', 'B 轮及以后', '已上市'] }[OD_DIM];
+  const rk = (v) => { const i = ORD ? ORD.indexOf(v) : -1; return i < 0 ? 99 : i; };
+  const dd = { ...dd0, rows: ORD ? [...dd0.rows].sort((x, y) => rk(x.value) - rk(y.value)) : dd0.rows };
+  const rows = []; for (const r of dd.rows) { if (!r.nMature) continue;
+    rows.push({ label: r.value, thin: r.thin, max: 100, base: B.read, segs: [{ v: r.readRate || 0, c: r.thin ? 'var(--muted)' : 'var(--s2)' }], tipTitle: `${dd.name}：${r.value}`, tipLines: [`样本 ${r.nMature} 个（满 24 小时）`, `已读 ${r.readMature}，已读率 ${r.readRate}%`, `想聊/要简历 ${r.posMature} 个，${r.posRate}%`, `回绝 ${r.rejected} 个`, r.thin ? `样本不到 ${B.minN} 个，只能当参考` : ''],
+      value: (() => { const v = el('span'); v.append(el('b', { text: (r.readRate ?? 0) + '%' }), ` 已读 · ${r.nMature} 个`); return v; })() });
+    rows.push({ label: '', thin: r.thin, max: 25, small: true, segs: [{ v: Math.min(25, r.posRate || 0), c: 'var(--aqua)' }], base: B.pos, tipTitle: `${dd.name}：${r.value}`, tipLines: [`想聊/要简历 ${r.posMature} 个，${r.posRate}%`],
+      value: (() => { const v = el('span'); v.append(el('b', { text: (r.posRate ?? 0) + '%' }), ` 想聊 · ${r.posMature} 个`); return v; })() }); }
+  hbars($('#od-dim'), rows, 100);
+  $('#od-dim-note').textContent = (dd.scored ? '这个维度进了机会分。' : dd.job ? '这个维度没进机会分：回测里加进去反而把排序带偏。' : '这是发送方式的维度，不是岗位本身的特点，不进机会分。') + ` 想聊率的条按 0-25% 画，竖线是平均 ${B.pos}%；灰色的行样本不到 ${B.minN} 个。`;
+  // 回测
+  hbars($('#od-back'), I.backtest.map((b) => ({ label: b.name, max: b.n, segs: ['pos', 'rep', 'rej', 'read', 'un'].map((k) => ({ v: split(b)[k], c: SEG[k][1] })), tipLines: aggLine(b),
+    value: (() => { const v = el('span'); v.append(el('b', { text: `想聊 ${b.positive}` }), ` · 已读 ${P(b.read, b.n)} · 回绝 ${b.rejected}`); return v; })() })));
+  $('#od-back-note').textContent = I.backtest.length ? `估每一条时都先把它自己从统计里拿掉，所以这是没偷看答案的结果。预估高的那组想聊 ${I.backtest[0].positive} 个，低的那组 ${I.backtest[2].positive} 个，高的那组多才说明分数有用；想聊总数少时别把分数当成精确概率。` : '样本不够，还做不了回测。';
+  // 排名
+  const cs = $('#od-cat'); if (cs.options.length === 1) for (const c of I.stockByCat) cs.append(el('option', { value: c.cat, text: `${c.cat}（${c.n} 个，平均 ${c.avgP}%）` }));
+  const fc = cs.value, fcity = $('#od-city').value, fjd = $('#od-jd').value, flo = Number($('#od-lo').value), fq = $('#od-q').value.trim();
+  const list = I.rank.filter((r) => (!fc || r.cat === fc) && (!fcity || r.city.includes(fcity)) && (!fjd || r.readJD) && r.lo >= flo && (!fq || (r.company + r.title).includes(fq)));
+  $('#od-rank-n').textContent = `符合条件 ${list.length} 个 · 库存一共 ${I.rankTotal} 个`;
+  const tb = $('#od-rank'); tb.replaceChildren();
+  if (!list.length) tb.append(el('tr', {}, Object.assign(el('td', { class: 'empty', text: '没有符合条件的库存' }), { colSpan: 8 })));
+  for (const r of list.slice(0, OD_MORE)) { const bar = el('i'); bar.style.width = r.score + '%';
+    const why = el('td'); for (const u of r.up) why.append(el('span', { class: 'chip ok', text: '＋' + u })); for (const u of r.down) why.append(el('span', { class: 'chip bad', text: '－' + u })); for (const u of r.flags) why.append(el('span', { class: 'chip warn', text: u })); if (!r.readJD) why.append(el('span', { class: 'chip', text: '没读 JD' }));
+    tb.append(el('tr', {}, el('td', {}, el('div', { class: 'score' }, el('b', { text: r.score }), el('span', { class: 'm' }, bar))), el('td', { text: r.company }), el('td', {}, r.url ? el('a', { href: r.url, target: '_blank', rel: 'noopener', text: r.title }) : r.title),
+      el('td', { class: 'nw', text: r.salary }), el('td', { class: 'nw', text: r.city }), el('td', { class: 'nw', text: r.pRead + '%' }), el('td', { class: 'nw', text: r.pPos + '%' }), why)); }
+  if (list.length > OD_MORE) { const more = el('button', { class: 'btn', text: `再显示 60 个（还有 ${list.length - OD_MORE} 个）` }); more.onclick = () => { OD_MORE += 60; renderOdds(); }; const td = el('td', {}, more); td.colSpan = 8; tb.append(el('tr', {}, td)); }
+}
+['#od-cat', '#od-city', '#od-jd', '#od-lo'].forEach((q) => $(q).addEventListener('change', () => { OD_MORE = 60; renderOdds(); }));
+$('#od-q').addEventListener('input', () => { OD_MORE = 60; renderOdds(); });
+
+let newSig = '';
+function renderNew() {
+  if (!DATA || !DATA.insights) { if (DATA && DATA.insightsError) { $('#err').hidden = false; $('#err').textContent = '分析模块出错了，其他页面不受影响：' + DATA.insightsError.slice(-200); } return; }
+  const sig = JSON.stringify([DATA.insights.total, DATA.insights.daily.map((d) => [d.n, d.read, d.replied, d.positive, d.rejected]), DATA.insights.rankTotal, DATA.chatsAt]);
+  if (sig === newSig) { $('#sync').textContent = `聊天列表同步于 ${DATA.chatsAt ? DATA.chatsAt.slice(5, 16) : '尚未同步'} · 页面刷新于 ${DATA.generatedAt.slice(11, 16)}`; return; }
+  newSig = sig; renderHome(); renderDaily(); renderWeekly(); renderOdds(); if (DOCS) grStatsRefresh();
+}
+// 「招呼语」板块：上面每组一张卡片（来自 profile.json 的 greetings，可含 A、B 版），下面迭代记录和各版本效果。源文件是 招呼语模板.md，按 "## 标题" 分段存回
+const grCards = () => (PROF.greetings || []).map((g) => ({ key: g.key, title: g.title, rule: g.rule || '', vers: (g.versions || []).map((v) => [v.head, v.label || '唯一版本', v.note || '']) }));
+const GR = { ver: null, dirty: false, saving: false, timer: null, tas: {} };
+function grParse(text) {
+  const out = { pre: [], secs: [] }; let cur = null;
+  for (const l of text.split('\n')) { if (/^## /.test(l)) { cur = { head: l.trim(), lines: [] }; out.secs.push(cur); } else (cur ? cur.lines : out.pre).push(l); }
+  return out;
+}
+const grBody = (sec) => sec ? sec.lines.join('\n').trim() : '';
+function grBuild(base) {
+  const P = grParse(base); let t = P.pre.join('\n').replace(/\s+$/, '') + '\n';
+  for (const sec of P.secs) { const ta = GR.tas[sec.head]; const body = ta ? ta.value.replace(/\s*\n\s*/g, '').trim() : sec.head === '## 迭代记录' ? $('#gr-log-ta').value.trim() : grBody(sec); t += '\n' + sec.head + '\n' + body + '\n'; }
+  return t;
+}
+function grMeta(box, text) {
+  const n = [...text.replace(/\s/g, '')].length; const nums = (text.match(/\d+(\.\d+)?/g) || []).length;
+  box.replaceChildren(el('span', { class: n > 140 ? 'warn' : '', text: n + ' 字' + (n > 140 ? '（超过 140）' : '') }), el('span', { class: nums > 1 ? 'warn' : '', text: nums + ' 个数字' + (nums > 1 ? '（最多 1 个）' : '') }));
+}
+function grStat(value) {
+  const dim = DATA && DATA.insights && (DATA.insights.dims || []).find((x) => x.dim === 'tpl'); const r = dim && dim.rows.find((x) => x.value === value);
+  if (!r) return '还没有满 24 小时的数据';
+  const p = (x, n) => n ? Math.round(x / n * 1000) / 10 + '%' : '—';
+  return `已发 ${r.n} · 满 24 小时 ${r.nMature} · 已读 ${p(r.readMature, r.nMature)} · 正向 ${r.posMature}（${p(r.posMature, r.nMature)}）`;
+}
+const grVal = (h) => (PROF.greetingValues || {})[h] || '';
+function renderGreet() {
+  if (!DOCS || !DATA) return; const d = DOCS.docs.find((x) => x.id === 'greeting-templates'); if (!d) return;
+  const panel = document.querySelector('[data-panel="greet"]');
+  if (GR.dirty || GR.saving || (panel.contains(document.activeElement) && /TEXTAREA/.test(document.activeElement.tagName))) return;
+  if (GR.ver === d.ver && $('#gr-cards').childElementCount) { grStatsRefresh(); return; }
+  GR.ver = d.ver; GR.tas = {};
+  const P = grParse(d.text); const sec = (h) => P.secs.find((x) => x.head === h);
+  $('#gr-info').textContent = `定时任务每天从 ${d.path} 取原文发送，这里改完停手 1.5 秒自动保存（⌘S 立即保存），第二天起照新文字发。文件更新于 ${d.mtime}，旧版在 工作区/备份/文档历史。`;
+  if (!grCards().length) { $('#gr-cards').replaceChildren(el('div', { class: 'empty', text: 'profile.json 里还没配招呼语分组（greetings）' })); }
+  else $('#gr-cards').replaceChildren(...grCards().map((c) => {
+    const card = el('div', { class: 'card gr-card' }, el('h2', { text: c.title }), el('p', { class: 'rule', text: c.rule }));
+    for (const [h, lab, tag] of c.vers) {
+      const ta = el('textarea', { class: 'gr-ta', 'aria-label': c.title + ' ' + lab, spellcheck: 'false' }); ta.value = grBody(sec(h)); GR.tas[h] = ta;
+      const meta = el('div', { class: 'gr-meta' }); const stat = el('div', { class: 'gr-meta gr-stat', 'data-v': grVal(h) });
+      grMeta(meta, ta.value); stat.textContent = grStat(grVal(h));
+      ta.addEventListener('input', () => { grMeta(meta, ta.value); grChanged(); });
+      ta.addEventListener('keydown', grKeys);
+      card.append(el('div', { class: 'gr-ver' }, el('div', { class: 'lab' }, lab, el('small', { text: tag })), ta, meta, stat));
+    }
+    return card;
+  }));
+  const st = el('span', { class: 'gr-st', id: 'gr-st', text: '未改动' }); $('#gr-log-sub').replaceChildren(st);
+  const log = grBody(sec('## 迭代记录')); mdRender($('#gr-log'), log || '（还没有记录）'); $('#gr-log-ta').value = log;
+  grStatsRefresh();
+}
+function grStatsRefresh() {
+  document.querySelectorAll('#gr-cards .gr-stat').forEach((x) => { x.textContent = grStat(x.dataset.v); });
+  if (DATA && DATA.insights) renderGreetStats();
+}
+function grKeys(e) { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); grSave(); } }
+function grChanged() { GR.dirty = true; const st = $('#gr-st'); if (st) { st.className = 'gr-st'; st.textContent = '有改动…'; } clearTimeout(GR.timer); GR.timer = setTimeout(grSave, 1500); }
+async function grSave(force) {
+  if (GR.saving || (!GR.dirty && !force)) return; clearTimeout(GR.timer);
+  const d = DOCS.docs.find((x) => x.id === 'greeting-templates'); const text = grBuild(d.text); const st = $('#gr-st');
+  GR.saving = true; if (st) st.textContent = '保存中…';
+  try {
+    const r = await api('/api/docs/save', { docId: d.id, text, ver: GR.ver, force: !!force });
+    if (r.ok) { GR.ver = r.ver; d.ver = r.ver; d.text = text; GR.dirty = false; if (st) st.textContent = '已保存 ' + r.at; }
+    else if (r.conflict) { if (st) { st.className = 'gr-st warn'; st.textContent = '没保存：文件在别处被改过'; } if (confirm('招呼语模板文件在别处被改过（可能是助手刚改的）。\n确定 = 用你这边的覆盖；取消 = 放弃你的改动，载入文件里的版本')) { GR.ver = r.ver; GR.saving = false; return grSave(true); } GR.dirty = false; GR.ver = null; d.text = r.text; d.ver = r.ver; GR.saving = false; return renderGreet(); }
+    else { if (st) st.textContent = '没保存：' + (r.error || '出错了'); }
+  } catch (e) { if (st) st.textContent = '没保存：连不上投递台'; }
+  GR.saving = false;
+}
+$('#gr-log-edit').onclick = () => {
+  const ta = $('#gr-log-ta'), box = $('#gr-log'), b = $('#gr-log-edit');
+  if (ta.hidden) { ta.hidden = false; box.hidden = true; b.textContent = '看排版'; ta.focus(); }
+  else { mdRender(box, ta.value.trim() || '（还没有记录）'); ta.hidden = true; box.hidden = false; b.textContent = '改记录'; }
+};
+$('#gr-log-ta').addEventListener('input', grChanged); $('#gr-log-ta').addEventListener('keydown', grKeys);
+// 迭代记录下面的效果表，数据来自 insights 的 tpl 维度
+function renderGreetStats() {
+  const dim = (DATA.insights.dims || []).find((x) => x.dim === 'tpl'); const tb = $('#gr-stats'); if (!dim || !tb) return;
+  const vals = Object.values(PROF.greetingValues || {}); const order = (v) => { const k = vals.indexOf(v); return k < 0 ? 99 : k; };
+  const rows = [...dim.rows].sort((a, b) => order(a.value) - order(b.value));
+  const p = (x, n) => n ? Math.round(x / n * 1000) / 10 + '%' : '—';
+  tb.replaceChildren(...rows.map((r) => el('tr', {}, el('td', { text: r.value }),
+    el('td', { class: 'num', text: r.n }), el('td', { class: 'num', text: r.nMature }), el('td', { class: 'num', text: p(r.readMature, r.nMature) }),
+    el('td', { class: 'num', text: r.posMature || '—' }), el('td', { class: 'num', text: p(r.posMature, r.nMature) }), el('td', { class: 'num', text: r.rejected || '—' }))));
+  $('#gr-note').textContent = '同一组里有 A、B 两版时，每版攒到 100 条以上再比，样本少时差一两个正向就会翻盘。';
+}
+
+// ---------- 换肤 ----------
+const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+let THEME = ''; try { THEME = localStorage.getItem('theme') || ''; } catch (e) {} applyTheme(THEME);
+const toggleTheme = () => { const dark = THEME ? THEME === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; THEME = dark ? 'light' : 'dark'; applyTheme(THEME); try { localStorage.setItem('theme', THEME); } catch (e) {} };
+$('#btn-theme').onclick = toggleTheme;
+
+// ---------- ⌘K 搜索 ----------
+let PAL = null, palIdx = 0, palItems = [];
+function palSearch(q) {
+  q = q.trim().toLowerCase(); const out = [];
+  for (const [k, t] of Object.entries(TITLES)) if (!q || t.toLowerCase().includes(q)) out.push({ k: '页面', t, x: '', run: () => go(k) });
+  if (q && DATA) {
+    for (const a of DATA.applications) if ((a['公司'] + a['岗位']).toLowerCase().includes(q)) out.push({ k: '已投', t: a['公司'] + ' · ' + a['岗位'], x: a['日期'].slice(5) + ' ' + a['薪资'], run: () => openApp(a['公司']) });
+    for (const r of (DATA.insights ? DATA.insights.rank : [])) if ((r.company + r.title).toLowerCase().includes(q)) out.push({ k: '库存', t: r.company + ' · ' + r.title, x: `${r.salary} · 机会分 ${r.score}`, run: () => r.url && window.open(r.url, '_blank', 'noopener') });
+  }
+  return out.slice(0, 40);
+}
+function palRender() {
+  const res = PAL.querySelector('.res'); res.replaceChildren();
+  if (!palItems.length) res.append(el('div', { class: 'empty', text: '没找到' }));
+  palItems.forEach((it, i) => { const r = el('div', { class: 'r', role: 'option', 'aria-selected': String(i === palIdx) }, el('span', { class: 'k', text: it.k }), el('span', { class: 't', text: it.t }), el('span', { class: 'x', text: it.x })); r.onclick = () => { palClose(); it.run(); }; r.onmousemove = () => { if (palIdx !== i) { palIdx = i; palRender(); } }; res.append(r); if (i === palIdx) r.scrollIntoView({ block: 'nearest' }); });
+}
+function palOpen() {
+  if (PAL) return; const input = el('input', { type: 'text', placeholder: '搜公司、岗位，或直接跳到某一页', 'aria-label': '搜索' });
+  PAL = el('div', { id: 'pal', role: 'dialog', 'aria-modal': 'true' }, el('div', { class: 'box' }, input, el('div', { class: 'res', role: 'listbox' }), el('div', { class: 'hint' }, el('span', { text: '↑↓ 选择' }), el('span', { text: '回车 打开' }), el('span', { text: 'Esc 关闭' }))));
+  PAL.addEventListener('mousedown', (e) => { if (e.target === PAL) palClose(); });
+  input.oninput = () => { palItems = palSearch(input.value); palIdx = 0; palRender(); };
+  input.onkeydown = (e) => { if (e.key === 'ArrowDown') { palIdx = Math.min(palItems.length - 1, palIdx + 1); palRender(); e.preventDefault(); } else if (e.key === 'ArrowUp') { palIdx = Math.max(0, palIdx - 1); palRender(); e.preventDefault(); } else if (e.key === 'Enter' && palItems[palIdx]) { const it = palItems[palIdx]; palClose(); it.run(); } else if (e.key === 'Escape') palClose(); };
+  document.body.append(PAL); palItems = palSearch(''); palIdx = 0; palRender(); input.focus();
+}
+function palClose() { if (PAL) { PAL.remove(); PAL = null; } }
+$('#btn-pal').onclick = palOpen;
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); PAL ? palClose() : palOpen(); return; }
+  const typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') || (document.activeElement || {}).isContentEditable;
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); palOpen(); }
+  else if (e.key.toLowerCase() === 't') toggleTheme();
+  else if (/^[1-9]$/.test(e.key)) { const b = document.querySelectorAll('nav button')[Number(e.key) - 1]; if (b) go(b.dataset.tab); }
+});
+
+// ---------- 启动 ----------
+loadResumes(); setInterval(loadResumes, 60000);
+
+// ---------- 面试记录 ----------
+const IVL_ST = { '约好了': 'warn', '已面·等结果': '', '进下一轮': 'ok', '没过': 'bad', '拿到offer': 'ok', '我拒了/没去': 'bad' };
+let IVL_EDIT = null;
+function ivlMatchApp(company) {
+  const c = (company || '').trim(); if (!c || !DATA) return null;
+  const hits = DATA.applications.filter((a) => a['公司'] === c || (c.length >= 2 && (a['公司'] || '').includes(c)));
+  return hits.length ? hits[hits.length - 1] : null;
+}
+function ivlShowApp() {
+  const f = $('#ivl-form'); const a = ivlMatchApp(f.company.value);
+  $('#ivl-app').textContent = a ? '对应投递：' + a['日期'] + ' ' + a['公司'] + ' · ' + a['岗位'] + '（保存后投递进展会同步）' : (f.company.value ? '投递记录里没找到这家，照样能记，只是不进漏斗统计' : '');
+  if (a && !f.job.value) f.job.value = a['岗位'] || '';
+}
+function ivlOpen(iv) {
+  const f = $('#ivl-form'); f.reset(); IVL_EDIT = iv ? iv.id : null; f.hidden = false;
+  const today = new Date(); const pad = (n) => String(n).padStart(2, '0');
+  f.date.value = iv ? (iv.date || '') : today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+  if (iv) for (const k of ['time', 'company', 'job', 'kind', 'round', 'status', 'interviewer', 'note', 'review']) if (f[k]) f[k].value = iv[k] || '';
+  $('#ivl-del').hidden = !iv; ivlShowApp(); f.company.focus();
+}
+function renderInterviews() {
+  if (!DATA) return; const ivs = DATA.interviews || []; const tb = $('#ivl-rows'); tb.replaceChildren();
+  const dl = $('#ivl-cos'); if (!dl.childElementCount) for (const c of [...new Set(DATA.applications.map((a) => a['公司']).filter(Boolean))]) dl.append(el('option', { value: c }));
+  const upcoming = ivs.filter((x) => x.status === '约好了').length;
+  $('#c-iv').textContent = upcoming ? upcoming + ' 场待面' : '';
+  const done = ivs.filter((x) => x.status !== '约好了' && x.status !== '我拒了/没去').length;
+  $('#ivl-sum').textContent = ivs.length ? '共 ' + ivs.length + ' 条：面过 ' + done + ' 场，待面 ' + upcoming + ' 场' : '';
+  if (!ivs.length) { tb.append(el('tr', {}, el('td', { colspan: '7', class: 'empty', text: '还没有记录' }))); return; }
+  for (const iv of ivs) {
+    const ed = el('button', { class: 'btn', text: '改' }); ed.onclick = () => ivlOpen(iv);
+    const noteTd = el('td', {}, iv.note || '');
+    if (iv.review) noteTd.append(el('div', { class: 'ivl-rev', text: '复盘：' + iv.review }));
+    tb.append(el('tr', {},
+      el('td', { text: (iv.date ? iv.date.slice(5) : '日期待定') + (iv.time ? ' ' + iv.time : '') }),
+      el('td', {}, el('b', { text: iv.company }), iv.job ? ' · ' + iv.job : ''),
+      el('td', { text: iv.kind }), el('td', { text: iv.round || '' }),
+      el('td', {}, el('span', { class: 'chip ' + (IVL_ST[iv.status] || ''), text: iv.status })),
+      noteTd, el('td', {}, ed)));
+  }
+}
+$('#ivl-add').onclick = () => ivlOpen(null);
+$('#ivl-cancel').onclick = () => { $('#ivl-form').hidden = true; };
+$('#ivl-form').company.addEventListener('change', ivlShowApp);
+$('#ivl-form').onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target; const a = ivlMatchApp(f.company.value);
+  const body = { id: IVL_EDIT }; for (const k of ['date', 'time', 'company', 'job', 'kind', 'round', 'status', 'interviewer', 'note', 'review']) body[k] = f[k].value;
+  const old = IVL_EDIT && (DATA.interviews || []).find((x) => x.id === IVL_EDIT);
+  body.appId = a ? a.x.id : (old && old.company === f.company.value ? old.appId : '');
+  const r = await api('/api/interview', body); if (!r.ok) return alert(r.error || '没保存上');
+  f.hidden = true; load();
+};
+$('#ivl-del').onclick = async () => { if (!IVL_EDIT || !confirm('删掉这条面试记录？')) return; const r = await api('/api/interview', { id: IVL_EDIT, delete: true }); if (!r.ok) return alert(r.error); $('#ivl-form').hidden = true; load(); };
+
+// ---------- 建议栏 ----------
+let SG_FILTER = '待你定';
+function renderSuggest() {
+  if (!DATA) return; const all = DATA.suggestions || [];
+  const open = all.filter((x) => x.status === '待你定').length;
+  $('#c-sg').textContent = open || '';
+  const fb = $('#sg-filter'); fb.replaceChildren();
+  for (const f of ['待你定', '采纳', '以后再说', '不要', '已落实', '全部']) {
+    const n = f === '全部' ? all.length : all.filter((x) => x.status === f).length;
+    const b = el('button', { class: 'btn' + (f === SG_FILTER ? ' primary' : ''), role: 'tab', 'aria-selected': String(f === SG_FILTER), text: f + ' ' + n });
+    b.onclick = () => { SG_FILTER = f; renderSuggest(); }; fb.append(b);
+  }
+  const box = $('#sg-list');
+  if (box.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;  // 正在写回复时不刷新
+  box.replaceChildren();
+  const list = all.filter((x) => SG_FILTER === '全部' || x.status === SG_FILTER);
+  if (!list.length) { box.append(el('div', { class: 'empty', text: '这一栏没有建议' })); return; }
+  for (const g of list) {
+    const set = async (body) => { const r = await api('/api/suggest', { id: g.id, ...body }); if (!r.ok) return alert(r.error); load(); };
+    const btns = el('div', { class: 'oc' });
+    for (const st of ['采纳', '不要', '以后再说']) { const b = el('button', { class: 'btn' + (g.status === st ? ' on' : ''), text: st }); b.onclick = () => set({ status: g.status === st ? '待你定' : st }); btns.append(b); }
+    const ta = el('textarea', { placeholder: '回复或补充（比如：采纳，但数字换成……）', 'aria-label': '回复 ' + g.title }); ta.value = g.reply || '';
+    const svBtn = el('button', { class: 'btn', text: '保存回复' }); svBtn.onclick = () => set({ reply: ta.value.trim() });
+    btns.append(svBtn);
+    const meta = [g.at && g.at.slice(5, 16), g.by && '提出：' + g.by, g.topic, g.source && '来源：' + g.source].filter(Boolean).join(' · ');
+    box.append(el('div', { class: 'sg-card' }, el('h4', {}, el('span', { class: 'chip ' + ({ '采纳': 'ok', '不要': 'bad', '已落实': 'ok', '以后再说': 'warn' }[g.status] || ''), text: g.status }), ' ', g.title),
+      el('div', { class: 'sg-meta', text: meta }), el('div', { class: 'sg-detail', text: g.detail || '' }), ta, btns));
+  }
+}
+$('#sg-form').onsubmit = async (e) => { e.preventDefault(); const f = e.target; const r = await api('/api/suggest', { add: true, by: '你', title: f.sgtitle.value, detail: f.detail.value }); if (!r.ok) return alert(r.error); f.reset(); SG_FILTER = '待你定'; load(); };
+async function loadDocs() { try { const r = await fetch('/api/docs', { cache: 'no-store' }); DOCS = await r.json(); renderRecap(); renderDocs(); } catch (e) {} }
+loadDocs(); setInterval(loadDocs, 60000);
+
+['#ty-band', '#ty-read'].forEach((q) => $(q).addEventListener('change', renderTypes));
+
+['#f-dir', '#f-st', '#f-v', '#f-cv'].forEach((s) => $(s).addEventListener('change', render));
+$('#f-q').addEventListener('input', render);
+try { const t = localStorage.getItem('tab'); if (t && TITLES[t]) go(t); } catch (e) {}
+load(); setInterval(load, 30000);
+loadReview().then(() => { const b = REVIEW && REVIEW.batches[REVIEW.batches.length - 1]; if (b && b.items.some((i) => i.status === 'pending')) go('review'); });
+setInterval(loadReview, 10000);
+</script>
+</body>
+</html>

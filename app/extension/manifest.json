@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "投递台采集",
+  "version": "0.1.0",
+  "description": "只读：把 Boss 直聘上看过的岗位详情、搜索结果和聊天列表状态存到本机投递台（127.0.0.1:8799）。不点击、不发送任何内容。",
+  "host_permissions": ["http://127.0.0.1:8799/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.zhipin.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
